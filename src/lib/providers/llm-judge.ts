@@ -26,7 +26,9 @@ export interface JudgeCandidate {
 const API_URL = "https://api.anthropic.com/v1/messages";
 const DEFAULT_MODEL = "claude-haiku-4-5-20251001";
 const CHUNK_SIZE = 40;
-const TIMEOUT_MS = 5_000;
+// A full chunk of 40 with descriptions takes several seconds (13 took ~2s
+// live); 5s silently kept whole large batches.
+const TIMEOUT_MS = 15_000;
 
 /**
  * Which games get the second opinion. Default: every game. LLM_JUDGE_SCOPE=noisy
@@ -72,7 +74,7 @@ export function buildPrompt(gameName: string, candidates: JudgeCandidate[]): { s
 
   const system =
     intro + rules + "\nWhen in doubt, answer keep: wrongly hiding a real result is worse than showing a bad one.\n" +
-    'Reply with ONLY a JSON array, one entry per numbered result, like [{"i":1,"v":"keep"},{"i":2,"v":"off-topic"}].';
+    'Reply with ONLY a JSON array, one entry per numbered result, like [{"i":1,"v":"keep"},{"i":2,"v":"off-topic"}]. No explanation before or after it.';
 
   const user = candidates
     .map((c, i) => `${i + 1}. [${c.domain}] ${decodeEntities(c.title)}` + (c.description ? `\n   description: ${decodeEntities(c.description)}` : ""))
@@ -83,11 +85,12 @@ export function buildPrompt(gameName: string, candidates: JudgeCandidate[]): { s
 /** Anything unparseable, missing, or unrecognised is "keep" -- the safe answer. */
 export function parseVerdicts(text: string, count: number): JudgeVerdict[] {
   const verdicts: JudgeVerdict[] = Array(count).fill("keep");
-  const start = text.indexOf("[");
-  const end = text.lastIndexOf("]");
-  if (start === -1 || end <= start) return verdicts;
+  // The first array of objects, wherever it sits: replies can wrap it in a
+  // code fence or follow it with a sentence that has brackets of its own.
+  const array = text.match(/\[\s*\{[\s\S]*?\}\s*\]/)?.[0];
+  if (!array) return verdicts;
   try {
-    const parsed: unknown = JSON.parse(text.slice(start, end + 1));
+    const parsed: unknown = JSON.parse(array);
     if (!Array.isArray(parsed)) return verdicts;
     for (const entry of parsed) {
       const e = entry as { i?: unknown; v?: unknown };
@@ -140,7 +143,9 @@ export async function judgeResults(
         headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
         body: JSON.stringify({
           model: options.model ?? process.env.JUDGE_MODEL ?? DEFAULT_MODEL,
-          max_tokens: 40 + chunk.length * 16,
+          // Generous on purpose: the model sometimes fences the JSON or adds a
+          // sentence after it, and a tight cap truncated replies (seen live).
+          max_tokens: 200 + chunk.length * 24,
           temperature: 0,
           system,
           messages: [{ role: "user", content: user }],
@@ -155,6 +160,7 @@ export async function judgeResults(
       const data = (await res.json()) as { content?: { type: string; text?: string }[]; stop_reason?: string };
       const text = data.content?.find((b) => b.type === "text")?.text ?? "";
       report({ status: res.status, stopReason: data.stop_reason ?? null, text });
+      if (data.stop_reason === "max_tokens") console.warn(`[judge] ${gameName}: reply was cut off at the token limit`);
       parseVerdicts(text, chunk.length).forEach((verdict, i) => {
         if (verdict !== "keep") rejected.set(chunk[i].url, verdict);
       });

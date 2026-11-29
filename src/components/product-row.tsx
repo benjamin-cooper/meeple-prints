@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { PrintImage } from "@/components/print-image";
 import { StatusQuickSelect } from "@/components/status-quick-select";
 import { typeLabel } from "@/lib/constants";
 import type { Product } from "@/lib/types";
@@ -23,7 +23,7 @@ export function ProductRow({
     >
       <td className="py-1.5 pl-3 pr-2 w-12">
         <div className="relative w-9 h-9 rounded-sm overflow-hidden bg-muted shrink-0">
-          {product.thumbnailUrl && <Image src={product.thumbnailUrl} alt="" fill className="object-cover" unoptimized />}
+          {product.thumbnailUrl && <PrintImage src={product.thumbnailUrl} showLabel={false} />}
         </div>
       </td>
       <td className="py-1.5 pr-3 max-w-[280px]">

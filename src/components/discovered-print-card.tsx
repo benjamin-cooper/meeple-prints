@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
+import { PrintImage } from "@/components/print-image";
 import { toast } from "sonner";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -100,7 +100,7 @@ export function DiscoveredPrintCard({
     >
       <a href={item.url} target="_blank" rel="noopener noreferrer" className="relative aspect-[4/3] bg-muted block">
         {item.thumbnailUrl ? (
-          <Image src={item.thumbnailUrl} alt="" fill className="object-cover" unoptimized />
+          <PrintImage src={item.thumbnailUrl} />
         ) : (
           <div className="w-full h-full flex items-center justify-center text-muted-foreground text-xs bed-grid">
             No image

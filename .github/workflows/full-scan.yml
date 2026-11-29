@@ -35,3 +35,6 @@ jobs:
           ETSY_KEYSTRING: ${{ secrets.ETSY_KEYSTRING }}
           ETSY_SHARED_SECRET: ${{ secrets.ETSY_SHARED_SECRET }}
           MYMINIFACTORY_API_KEY: ${{ secrets.MYMINIFACTORY_API_KEY }}
+          # Without this the AI screen is skipped for everything this job
+          # finds -- and this job finds most new results.
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}

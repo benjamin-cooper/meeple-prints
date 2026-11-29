@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { PrintImage } from "@/components/print-image";
 import { Checkbox } from "@/components/ui/checkbox";
 import { StatusQuickSelect } from "@/components/status-quick-select";
 import { RatingRow } from "@/components/rating-row";
@@ -48,7 +48,7 @@ export function ProductCard({
     >
       <div className="relative aspect-[4/3] bg-muted">
         {product.thumbnailUrl ? (
-          <Image src={product.thumbnailUrl} alt="" fill className="object-cover" unoptimized />
+          <PrintImage src={product.thumbnailUrl} />
         ) : (
           <div className="w-full h-full flex items-center justify-center text-muted-foreground text-xs bed-grid">
             No image

@@ -11,6 +11,13 @@ import "dotenv/config";
 import { scanAll } from "../src/lib/scan";
 
 async function main() {
+  // The AI screen skips silently without a key, which went unnoticed here for
+  // weeks. Say so up front; "::warning::" also flags the run in GitHub.
+  if (!process.env.ANTHROPIC_API_KEY) {
+    console.log("::warning title=AI screen is off::ANTHROPIC_API_KEY is not set, so new results from this scan are NOT being screened.");
+  } else {
+    console.log("[judge] AI screen is on for this scan.");
+  }
   const result = await scanAll((done, total, name) => {
     process.stdout.write(`[${done + 1}/${total}] ${name}\n`);
   });

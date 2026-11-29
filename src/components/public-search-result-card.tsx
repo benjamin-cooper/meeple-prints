@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { PrintImage } from "@/components/print-image";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { RatingRow } from "@/components/rating-row";
@@ -21,7 +21,7 @@ export function PublicSearchResultCard({ result, siteName, onAdd, alreadySaved }
     <div className="flex flex-col rounded-lg border border-border bg-card overflow-hidden">
       <a href={result.url} target="_blank" rel="noopener noreferrer" className="relative aspect-[4/3] bg-muted block">
         {result.thumbnailUrl ? (
-          <Image src={result.thumbnailUrl} alt="" fill className="object-cover" unoptimized />
+          <PrintImage src={result.thumbnailUrl} />
         ) : (
           <div className="w-full h-full bed-grid" />
         )}

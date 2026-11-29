@@ -10,6 +10,8 @@
  * one in each case should be kept.
  */
 import { judgeResults, shouldJudge, type JudgeReply } from "@/lib/providers/llm-judge";
+import { searchAllProviders } from "@/lib/providers";
+import { getProviderCredentials } from "@/lib/providers/env-credentials";
 
 export const dynamic = "force-dynamic";
 
@@ -58,7 +60,8 @@ export async function GET() {
  * kept by hand before changing its prompt. Stores nothing.
  */
 export async function POST(request: Request) {
-  const body = (await request.json().catch(() => null)) as { game?: unknown; items?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as { game?: unknown; items?: unknown; live?: unknown } | null;
+  if (typeof body?.game === "string" && body.live === true) return Response.json(await liveDryRun(body.game));
   const items = Array.isArray(body?.items) ? (body.items as { title?: unknown; domain?: unknown }[]).slice(0, 40) : [];
   if (typeof body?.game !== "string" || items.length === 0) {
     return Response.json({ error: "game and items are required." }, { status: 400 });
@@ -74,4 +77,35 @@ export async function POST(request: Request) {
     verdicts: candidates.map((c) => rejected.get(c.url) ?? "keep"),
     failures: replies.filter((r) => r.error || r.stopReason !== "end_turn"),
   });
+}
+
+/**
+ * POST { game, live: true }: search every site for the game right now and
+ * screen what comes back twice, with and without each result's description,
+ * to see exactly what a real scan would send and get. Stores nothing.
+ */
+async function liveDryRun(game: string) {
+  const outcomes = await searchAllProviders(game, getProviderCredentials());
+  const candidates = outcomes.flatMap((o) =>
+    o.results.map((r) => ({ url: r.url, title: r.title, domain: o.domain, description: r.description }))
+  );
+  const run = async (list: typeof candidates) => {
+    const replies: JudgeReply[] = [];
+    const rejected = await judgeResults(game, list, { onReply: (r) => replies.push(r) });
+    return { rejected, replies };
+  };
+  const withDescription = await run(candidates);
+  const titleOnly = await run(candidates.map((c) => ({ ...c, description: null })));
+  return {
+    rows: candidates.map((c) => ({
+      domain: c.domain,
+      title: c.title,
+      descriptionLength: c.description?.length ?? 0,
+      withDescription: withDescription.rejected.get(c.url) ?? "keep",
+      titleOnly: titleOnly.rejected.get(c.url) ?? "keep",
+    })),
+    errors: outcomes.filter((o) => o.error).map((o) => `${o.domain}: ${o.error}`),
+    withDescriptionReplies: withDescription.replies,
+    titleOnlyReplies: titleOnly.replies,
+  };
 }

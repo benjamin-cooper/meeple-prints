@@ -13,7 +13,12 @@ on:
     # for daylight saving -- this is anchored to EDT (UTC-4), so once EST
     # starts (~November) it'll fire around 2am Eastern instead of 3am.
     - cron: "0 7 * * *"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      key_check_only:
+        description: "Only test the AI screen's key (no scan)"
+        type: boolean
+        default: false
 
 jobs:
   full-scan:
@@ -38,3 +43,5 @@ jobs:
           # Without this the AI screen is skipped for everything this job
           # finds -- and this job finds most new results.
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Empty on scheduled runs, so they always do the full scan.
+          KEY_CHECK_ONLY: ${{ inputs.key_check_only }}

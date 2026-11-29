@@ -9,15 +9,39 @@
  */
 import "dotenv/config";
 import { scanAll } from "../src/lib/scan";
+import { judgeResults, type JudgeReply } from "../src/lib/providers/llm-judge";
+
+/**
+ * One tiny real call, so a missing, rejected or expired key shows up on every
+ * run. Otherwise the screen only uses the key when a scan finds something new,
+ * and it fails open: a broken key just keeps everything. "::warning::" flags
+ * the run in GitHub.
+ */
+async function checkAiScreenKey(): Promise<boolean> {
+  if (!process.env.ANTHROPIC_API_KEY) {
+    console.log("::warning title=AI screen is off::ANTHROPIC_API_KEY is not set, so new results are NOT being screened.");
+    return false;
+  }
+  const replies: JudgeReply[] = [];
+  await judgeResults("Iliad", [{ url: "key-check", title: "Fate of Troy, a rap musical based on the Iliad", domain: "etsy.com" }], {
+    onReply: (reply) => replies.push(reply),
+  });
+  const reply = replies[0];
+  if (reply && reply.status === 200 && !reply.error) {
+    console.log("[judge] key check: OK, the AI screen is working.");
+    return true;
+  }
+  const detail = `${reply?.status ?? "no response"} ${reply?.error ?? ""}`.replace(/\s+/g, " ").trim();
+  console.log(`::warning title=AI screen key check failed::New results are NOT being screened. Anthropic replied: ${detail}`);
+  return false;
+}
 
 async function main() {
-  // The AI screen skips silently without a key, which went unnoticed here for
-  // weeks. Say so up front; "::warning::" also flags the run in GitHub.
-  if (!process.env.ANTHROPIC_API_KEY) {
-    console.log("::warning title=AI screen is off::ANTHROPIC_API_KEY is not set, so new results from this scan are NOT being screened.");
-  } else {
-    console.log("[judge] AI screen is on for this scan.");
-  }
+  const keyWorks = await checkAiScreenKey();
+  // The workflow's "key check only" option: answer in seconds, scan nothing,
+  // and fail the run if the key doesn't work.
+  if (process.env.KEY_CHECK_ONLY === "true") process.exit(keyWorks ? 0 : 1);
+
   const result = await scanAll((done, total, name) => {
     process.stdout.write(`[${done + 1}/${total}] ${name}\n`);
   });

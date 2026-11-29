@@ -38,6 +38,7 @@ export function DiscoveredPrintCard({
 }) {
   const [saving, setSaving] = useState(false);
   const [hiding, setHiding] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
 
   const handleHide = async (reason: string) => {
     setHiding(true);
@@ -90,6 +91,9 @@ export function DiscoveredPrintCard({
     }
   };
 
+  // No picture, no card (it's back on the next page load if the image is).
+  if (imageFailed) return null;
+
   return (
     <div
       className={cn(
@@ -100,7 +104,7 @@ export function DiscoveredPrintCard({
     >
       <a href={item.url} target="_blank" rel="noopener noreferrer" className="relative aspect-[4/3] bg-muted block">
         {item.thumbnailUrl ? (
-          <PrintImage src={item.thumbnailUrl} />
+          <PrintImage src={item.thumbnailUrl} onFailed={() => setImageFailed(true)} />
         ) : (
           <div className="w-full h-full flex items-center justify-center text-muted-foreground text-xs bed-grid">
             No image

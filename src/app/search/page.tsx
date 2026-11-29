@@ -83,7 +83,7 @@ export default function PublicSearchPage() {
   };
 
   const allResults: FlatResult[] = (outcomes ?? []).flatMap((o) =>
-    o.results.map((r) => ({ result: r, siteName: o.siteName, domain: o.domain }))
+    o.results.filter((r) => r.thumbnailUrl).map((r) => ({ result: r, siteName: o.siteName, domain: o.domain }))
   );
   const problems = (outcomes ?? []).filter((o) => o.error || (o.needsCredentials && !o.hasCredentials));
 

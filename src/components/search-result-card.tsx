@@ -20,6 +20,7 @@ interface Props {
 
 export function SearchResultCard({ result, domain, siteName, type, gameId, onSaved }: Props) {
   const [saving, setSaving] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
   const [saved, setSaved] = useState(result.alreadySaved);
 
   const handleSave = async () => {
@@ -58,11 +59,13 @@ export function SearchResultCard({ result, domain, siteName, type, gameId, onSav
     }
   };
 
+  if (imageFailed) return null;
+
   return (
     <div className="flex flex-col rounded-lg border border-border bg-card overflow-hidden">
       <a href={result.url} target="_blank" rel="noopener noreferrer" className="relative aspect-[4/3] bg-muted block">
         {result.thumbnailUrl ? (
-          <PrintImage src={result.thumbnailUrl} />
+          <PrintImage src={result.thumbnailUrl} onFailed={() => setImageFailed(true)} />
         ) : (
           <div className="w-full h-full bed-grid" />
         )}

@@ -48,12 +48,14 @@ export function SearchResultsAggregator({
   const flat: FlatResult[] = useMemo(
     () =>
       outcomes.flatMap((o) =>
-        o.results.map((r) => ({ ...r, domain: o.domain, siteName: o.siteName, guessedType: guessTypeFromTitle(r.title) }))
+        o.results
+          .filter((r) => r.thumbnailUrl)
+          .map((r) => ({ ...r, domain: o.domain, siteName: o.siteName, guessedType: guessTypeFromTitle(r.title) }))
       ),
     [outcomes]
   );
 
-  const sitesWithResults = useMemo(() => outcomes.filter((o) => o.results.length > 0), [outcomes]);
+  const sitesWithResults = useMemo(() => outcomes.filter((o) => o.results.some((r) => r.thumbnailUrl)), [outcomes]);
   const sourceItems = useMemo(
     () => ({ all: "All sources", ...Object.fromEntries(sitesWithResults.map((o) => [o.domain, o.siteName])) }),
     [sitesWithResults]

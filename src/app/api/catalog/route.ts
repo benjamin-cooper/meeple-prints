@@ -39,6 +39,10 @@ export async function GET() {
   const saved = products.map((p) => ({ ...p, kind: "saved" as const }));
   const notYetSaved = discovered
     .filter((d) => !savedUrls.has(d.url))
+    // Results without a picture aren't shown. The row stays stored, so it
+    // appears once a later scan or the nightly Etsy backfill finds an image.
+    // Saved prints above are the user's own and always show.
+    .filter((d) => d.thumbnailUrl)
     // Applied at read time so rows found before this rule existed disappear
     // from view immediately (the nightly cleanup then deletes them).
     .filter((d) => !(d.game.bggId === MISC_GAME_BGG_ID && isGameSpecificMiscResult(d.title)))

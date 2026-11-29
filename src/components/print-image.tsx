@@ -13,7 +13,14 @@ const RETRY_AFTER_MS = 2500;
 
 type State = "first" | "waiting" | "retry" | "failed";
 
-function RetryingImage({ src, showLabel }: { src: string; showLabel: boolean }) {
+interface PrintImageProps {
+  src: string;
+  showLabel?: boolean;
+  /** Called once if the image still won't load after the retry. */
+  onFailed?: () => void;
+}
+
+function RetryingImage({ src, showLabel = true, onFailed }: PrintImageProps) {
   const [state, setState] = useState<State>("first");
 
   if (state === "waiting" || state === "failed") {
@@ -31,7 +38,11 @@ function RetryingImage({ src, showLabel }: { src: string; showLabel: boolean }) 
       className="object-cover"
       unoptimized
       onError={() => {
-        if (state === "retry") return setState("failed");
+        if (state === "retry") {
+          setState("failed");
+          onFailed?.();
+          return;
+        }
         setState("waiting");
         setTimeout(() => setState("retry"), RETRY_AFTER_MS);
       }}
@@ -39,7 +50,7 @@ function RetryingImage({ src, showLabel }: { src: string; showLabel: boolean }) 
   );
 }
 
-export function PrintImage({ src, showLabel = true }: { src: string; showLabel?: boolean }) {
+export function PrintImage(props: PrintImageProps) {
   // Keyed by src so a changed thumbnail starts over instead of staying failed.
-  return <RetryingImage key={src} src={src} showLabel={showLabel} />;
+  return <RetryingImage key={props.src} {...props} />;
 }

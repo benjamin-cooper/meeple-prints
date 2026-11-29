@@ -105,6 +105,16 @@ interface JudgeOptions {
   model?: string;
   timeoutMs?: number;
   fetchImpl?: typeof fetch;
+  /** Called once per API call with what came back -- used by the self-test route. */
+  onReply?: (reply: JudgeReply) => void;
+}
+
+export interface JudgeReply {
+  status: number | null;
+  stopReason: string | null;
+  text: string | null;
+  error: string | null;
+  ms: number;
 }
 
 /** Map of url -> verdict for the results to reject; kept results are absent. */
@@ -121,6 +131,9 @@ export async function judgeResults(
   for (let offset = 0; offset < candidates.length; offset += CHUNK_SIZE) {
     const chunk = candidates.slice(offset, offset + CHUNK_SIZE);
     const { system, user } = buildPrompt(gameName, chunk);
+    const startedAt = Date.now();
+    const report = (r: Partial<JudgeReply>) =>
+      options.onReply?.({ status: null, stopReason: null, text: null, error: null, ms: Date.now() - startedAt, ...r });
     try {
       const res = await doFetch(API_URL, {
         method: "POST",
@@ -136,15 +149,18 @@ export async function judgeResults(
       });
       if (!res.ok) {
         console.error(`[judge] ${gameName}: API ${res.status}`);
+        report({ status: res.status, error: (await res.text().catch(() => "")).slice(0, 300) });
         continue;
       }
-      const data = (await res.json()) as { content?: { type: string; text?: string }[] };
+      const data = (await res.json()) as { content?: { type: string; text?: string }[]; stop_reason?: string };
       const text = data.content?.find((b) => b.type === "text")?.text ?? "";
+      report({ status: res.status, stopReason: data.stop_reason ?? null, text });
       parseVerdicts(text, chunk.length).forEach((verdict, i) => {
         if (verdict !== "keep") rejected.set(chunk[i].url, verdict);
       });
     } catch (err) {
       console.error(`[judge] ${gameName}: ${err instanceof Error ? err.message : err}`);
+      report({ error: err instanceof Error ? err.message : String(err) });
     }
   }
   return rejected;

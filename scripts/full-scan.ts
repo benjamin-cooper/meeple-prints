@@ -46,6 +46,14 @@ async function main() {
     process.stdout.write(`[${done + 1}/${total}] ${name}\n`);
   });
   console.log(`\nDone. Scanned ${result.scanned} games, found ${result.newPrints} new prints.`);
+  // A site can stop working without failing the run (Thingiverse returned
+  // nothing for weeks, unnoticed). Flag any that failed for many games.
+  for (const [site, failure] of Object.entries(result.siteFailures)) {
+    console.log(`${site}: search failed for ${failure.games} of ${result.scanned} games. Last error: ${failure.lastError}`);
+    if (failure.games >= result.scanned / 4) {
+      console.log(`::warning title=${site} search is failing::Failed for ${failure.games} of ${result.scanned} games. ${failure.lastError}`);
+    }
+  }
 }
 
 main()

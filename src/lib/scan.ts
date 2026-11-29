@@ -247,9 +247,12 @@ async function judgeNewResults(
   return rejected;
 }
 
-async function scanOne(game: { id: number; name: string; bggId: number }): Promise<number> {
+async function scanOne(
+  game: { id: number; name: string; bggId: number },
+  onOutcomes?: (outcomes: { siteName: string; error: string | null }[]) => void
+): Promise<number> {
   const before = await prisma.discoveredPrint.count({ where: { gameId: game.id } });
-  await scanGame(game);
+  onOutcomes?.(await scanGame(game));
   const after = await prisma.discoveredPrint.count({ where: { gameId: game.id } });
   return Math.max(0, after - before);
 }
@@ -344,7 +347,7 @@ export { scanGamesWithBudget };
 /** Sweeps every in-collection game once, regardless of batch-size caps. For the one-off full-scan script. */
 export async function scanAll(
   onProgress?: (done: number, total: number, gameName: string) => void
-): Promise<{ scanned: number; newPrints: number }> {
+): Promise<{ scanned: number; newPrints: number; siteFailures: Record<string, { games: number; lastError: string }> }> {
   // Excludes the miscellaneous pseudo-game -- see scanNextBatch above.
   const games = await prisma.game.findMany({
     where: { inCollection: true, bggId: { not: MISC_GAME_BGG_ID } },
@@ -352,11 +355,16 @@ export async function scanAll(
   });
 
   let newPrints = 0;
+  const siteFailures: Record<string, { games: number; lastError: string }> = {};
   for (let i = 0; i < games.length; i++) {
     onProgress?.(i, games.length, games[i].name);
-    newPrints += await scanOne(games[i]);
+    newPrints += await scanOne(games[i], (outcomes) => {
+      for (const o of outcomes) {
+        if (o.error) siteFailures[o.siteName] = { games: (siteFailures[o.siteName]?.games ?? 0) + 1, lastError: o.error };
+      }
+    });
     await new Promise((r) => setTimeout(r, 400));
   }
 
-  return { scanned: games.length, newPrints };
+  return { scanned: games.length, newPrints, siteFailures };
 }

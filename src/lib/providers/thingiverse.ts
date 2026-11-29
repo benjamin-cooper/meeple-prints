@@ -22,6 +22,12 @@ async function search(query: string, creds: ProviderCredentials): Promise<Provid
     signal: AbortSignal.timeout(10_000),
   });
   if (res.status === 401) throw new Error("Thingiverse app token was rejected. Check it on the Connect page.");
+  // Seen from late 2026: Cloudflare challenges API requests whatever token (or
+  // none) they carry, so a new token won't help. Not something to work around
+  // here -- it needs Thingiverse to let API traffic through.
+  if (res.status === 403 && res.headers.get("cf-mitigated") === "challenge") {
+    throw new Error("Thingiverse is blocking automated searches with a bot check (403). Your token isn't the problem.");
+  }
   if (!res.ok) throw new Error(`Thingiverse search failed (${res.status})`);
 
   const data = await res.json();

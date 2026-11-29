@@ -15,13 +15,14 @@ interface PublicSearchResultCardProps {
   /** Omit to render read-only (no save button) -- kept optional so this card has no hard dependency on a catalog to save into. */
   onAdd?: () => void;
   alreadySaved?: boolean;
+  hideIfImageFails?: boolean;
 }
 
-export function PublicSearchResultCard({ result, siteName, onAdd, alreadySaved }: PublicSearchResultCardProps) {
+export function PublicSearchResultCard({ result, siteName, onAdd, alreadySaved, hideIfImageFails }: PublicSearchResultCardProps) {
   const type = guessTypeFromTitle(result.title);
   const [imageFailed, setImageFailed] = useState(false);
 
-  if (imageFailed) return null;
+  if (imageFailed && hideIfImageFails) return null;
 
   return (
     <div className="flex flex-col rounded-lg border border-border bg-card overflow-hidden">

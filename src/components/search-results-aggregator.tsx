@@ -43,19 +43,18 @@ export function SearchResultsAggregator({
   const [sourceFilter, setSourceFilter] = useState("all");
   const [typeFilter, setTypeFilter] = useState("all");
   const [freeOnly, setFreeOnly] = useState(false);
+  const [imagesOnly, setImagesOnly] = useState(true);
   const [sort, setSort] = useState<SortMode>("relevance");
 
   const flat: FlatResult[] = useMemo(
     () =>
       outcomes.flatMap((o) =>
-        o.results
-          .filter((r) => r.thumbnailUrl)
-          .map((r) => ({ ...r, domain: o.domain, siteName: o.siteName, guessedType: guessTypeFromTitle(r.title) }))
+        o.results.map((r) => ({ ...r, domain: o.domain, siteName: o.siteName, guessedType: guessTypeFromTitle(r.title) }))
       ),
     [outcomes]
   );
 
-  const sitesWithResults = useMemo(() => outcomes.filter((o) => o.results.some((r) => r.thumbnailUrl)), [outcomes]);
+  const sitesWithResults = useMemo(() => outcomes.filter((o) => o.results.length > 0), [outcomes]);
   const sourceItems = useMemo(
     () => ({ all: "All sources", ...Object.fromEntries(sitesWithResults.map((o) => [o.domain, o.siteName])) }),
     [sitesWithResults]
@@ -71,6 +70,7 @@ export function SearchResultsAggregator({
       if (sourceFilter !== "all" && r.domain !== sourceFilter) return false;
       if (typeFilter !== "all" && r.guessedType !== typeFilter) return false;
       if (freeOnly && !r.isFree) return false;
+      if (imagesOnly && !r.thumbnailUrl) return false;
       return true;
     });
     if (sort === "price-low") {
@@ -79,7 +79,7 @@ export function SearchResultsAggregator({
       list = [...list].sort((a, b) => (b.isFree ? 0 : b.price ?? -Infinity) - (a.isFree ? 0 : a.price ?? -Infinity));
     }
     return list;
-  }, [flat, sourceFilter, typeFilter, freeOnly, sort]);
+  }, [flat, sourceFilter, typeFilter, freeOnly, imagesOnly, sort]);
 
   const problems = outcomes.filter((o) => o.error || (o.needsCredentials && !o.hasCredentials));
 
@@ -129,6 +129,17 @@ export function SearchResultsAggregator({
               Free Only
             </button>
 
+            <button
+              onClick={() => setImagesOnly((v) => !v)}
+              aria-pressed={imagesOnly}
+              className={cn(
+                "text-sm px-3 h-8 rounded-lg border transition-colors",
+                imagesOnly ? "bg-primary text-primary-foreground border-primary" : "border-input text-muted-foreground hover:text-foreground"
+              )}
+            >
+              Has Image
+            </button>
+
             <Select items={SORT_ITEMS} value={sort} onValueChange={(v) => setSort(v as SortMode)}>
               <SelectTrigger className="w-[140px]"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -152,6 +163,7 @@ export function SearchResultsAggregator({
                 siteName={r.siteName}
                 type={r.guessedType}
                 gameId={gameId}
+                hideIfImageFails={imagesOnly}
                 onSaved={onSaved}
               />
             ))}

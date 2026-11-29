@@ -42,6 +42,7 @@ interface FilterState {
   statusFilter: string;
   freeOnly: boolean;
   savedOnly: boolean;
+  imagesOnly: boolean;
   query: string;
 }
 
@@ -92,6 +93,9 @@ function matchesFilters(item: CatalogItem, f: FilterState, exclude?: FilterKey):
   if (exclude !== "statusFilter" && f.statusFilter !== "all" && (item.kind !== "saved" || item.status !== f.statusFilter)) return false;
   if (exclude !== "freeOnly" && f.freeOnly && !item.isFree) return false;
   if (exclude !== "savedOnly" && f.savedOnly && item.kind !== "saved") return false;
+  // On by default. Only search results are filtered: a saved print is your own
+  // pick and shows with or without a picture.
+  if (exclude !== "imagesOnly" && f.imagesOnly && item.kind === "discovered" && !item.thumbnailUrl) return false;
   if (exclude !== "query" && f.query.trim()) {
     if (!searchHaystack(item).includes(f.query.trim().toLowerCase())) return false;
   }
@@ -115,6 +119,7 @@ export default function CatalogPage() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [freeOnly, setFreeOnly] = useState(false);
   const [savedOnly, setSavedOnly] = useState(false);
+  const [imagesOnly, setImagesOnly] = useState(true);
   const [sort, setSort] = useState<SortMode>("game");
 
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -173,7 +178,7 @@ export default function CatalogPage() {
     localStorage.setItem("catalogLastVisit", String(Date.now()));
   }, [items]);
 
-  const filterState: FilterState = { gameFilter, typeFilter, domainFilter, statusFilter, freeOnly, savedOnly, query };
+  const filterState: FilterState = { gameFilter, typeFilter, domainFilter, statusFilter, freeOnly, savedOnly, imagesOnly, query };
 
   // Each facet's option list is computed from whatever still matches every
   // OTHER active filter, so picking a game hides types/sources/statuses
@@ -187,7 +192,7 @@ export default function CatalogPage() {
     });
     return set;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items, typeFilter, domainFilter, statusFilter, freeOnly, savedOnly, query]);
+  }, [items, typeFilter, domainFilter, statusFilter, freeOnly, savedOnly, imagesOnly, query]);
 
   const availableTypes = useMemo(() => {
     const set = new Set<string>();
@@ -196,7 +201,7 @@ export default function CatalogPage() {
     });
     return set;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items, gameFilter, domainFilter, statusFilter, freeOnly, savedOnly, query]);
+  }, [items, gameFilter, domainFilter, statusFilter, freeOnly, savedOnly, imagesOnly, query]);
 
   const availableDomains = useMemo(() => {
     const set = new Set<string>();
@@ -205,7 +210,7 @@ export default function CatalogPage() {
     });
     return set;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items, gameFilter, typeFilter, statusFilter, freeOnly, savedOnly, query]);
+  }, [items, gameFilter, typeFilter, statusFilter, freeOnly, savedOnly, imagesOnly, query]);
 
   const availableStatuses = useMemo(() => {
     const set = new Set<string>();
@@ -214,7 +219,7 @@ export default function CatalogPage() {
     });
     return set;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items, gameFilter, typeFilter, domainFilter, freeOnly, savedOnly, query]);
+  }, [items, gameFilter, typeFilter, domainFilter, freeOnly, savedOnly, imagesOnly, query]);
 
   const visibleGames = useMemo(
     () => games.filter((g) => availableGameIds.has(String(g.id)) || String(g.id) === gameFilter),
@@ -281,7 +286,7 @@ export default function CatalogPage() {
 
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items, query, gameFilter, typeFilter, domainFilter, statusFilter, freeOnly, savedOnly, sort]);
+  }, [items, query, gameFilter, typeFilter, domainFilter, statusFilter, freeOnly, savedOnly, imagesOnly, sort]);
 
   const savedFiltered = useMemo(() => filtered.filter((i) => i.kind === "saved"), [filtered]);
 
@@ -292,7 +297,7 @@ export default function CatalogPage() {
   // the user back to page one every time they dismissed something. Only an
   // actual change to search/filter/sort criteria should reset pagination.
   // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => setVisibleCount(PAGE_SIZE), [query, gameFilter, typeFilter, domainFilter, statusFilter, freeOnly, savedOnly, sort]);
+  useEffect(() => setVisibleCount(PAGE_SIZE), [query, gameFilter, typeFilter, domainFilter, statusFilter, freeOnly, savedOnly, imagesOnly, sort]);
   const visibleItems = useMemo(() => filtered.slice(0, visibleCount), [filtered, visibleCount]);
   const hasMore = filtered.length > visibleCount;
 
@@ -300,11 +305,11 @@ export default function CatalogPage() {
   // the selection along with it rather than leaving a bulk action silently
   // operating on a smaller set than the displayed count implies.
   // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => setSelectedKeys(new Set()), [query, gameFilter, typeFilter, domainFilter, statusFilter, freeOnly, savedOnly]);
+  useEffect(() => setSelectedKeys(new Set()), [query, gameFilter, typeFilter, domainFilter, statusFilter, freeOnly, savedOnly, imagesOnly]);
 
   const hasActiveFilters =
     query.trim() !== "" || gameFilter !== "all" || typeFilter !== "all" ||
-    domainFilter !== "all" || statusFilter !== "all" || freeOnly || savedOnly;
+    domainFilter !== "all" || statusFilter !== "all" || freeOnly || savedOnly || !imagesOnly;
 
   const clearFilters = () => {
     setQuery("");
@@ -314,6 +319,7 @@ export default function CatalogPage() {
     setStatusFilter("all");
     setFreeOnly(false);
     setSavedOnly(false);
+    setImagesOnly(true);
   };
 
   const openAdd = () => { setEditing(null); setDialogOpen(true); };
@@ -642,6 +648,18 @@ export default function CatalogPage() {
             Saved Only
           </button>
 
+          <button
+            onClick={() => setImagesOnly((v) => !v)}
+            aria-pressed={imagesOnly}
+            title="Hide search results that have no picture"
+            className={cn(
+              "text-sm px-3 h-8 rounded-lg border transition-colors",
+              imagesOnly ? "bg-primary text-primary-foreground border-primary" : "border-input text-muted-foreground hover:text-foreground"
+            )}
+          >
+            Has Image
+          </button>
+
           <Select items={sortItems} value={sort} onValueChange={(v) => setSort(v as SortMode)}>
             <SelectTrigger className="w-[140px]"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -740,6 +758,7 @@ export default function CatalogPage() {
                   key={`d-${item.id}`}
                   item={item}
                   now={now}
+                  hideIfImageFails={imagesOnly}
                   onSaved={upsertLocal}
                   onHidden={hideDiscovered}
                   animationDelayMs={delayMs}

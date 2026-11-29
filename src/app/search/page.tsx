@@ -24,6 +24,7 @@ export default function PublicSearchPage() {
   const [typeFilter, setTypeFilter] = useState<string>("all");
   const [domainFilter, setDomainFilter] = useState<string>("all");
   const [freeOnly, setFreeOnly] = useState(false);
+  const [imagesOnly, setImagesOnly] = useState(true);
 
   // Anyone can load /search (see proxy.ts) -- only the signed-in owner gets
   // an "Add to catalog" action, so this fetches nothing DB-backed until
@@ -83,7 +84,7 @@ export default function PublicSearchPage() {
   };
 
   const allResults: FlatResult[] = (outcomes ?? []).flatMap((o) =>
-    o.results.filter((r) => r.thumbnailUrl).map((r) => ({ result: r, siteName: o.siteName, domain: o.domain }))
+    o.results.map((r) => ({ result: r, siteName: o.siteName, domain: o.domain }))
   );
   const problems = (outcomes ?? []).filter((o) => o.error || (o.needsCredentials && !o.hasCredentials));
 
@@ -98,6 +99,7 @@ export default function PublicSearchPage() {
       if (typeFilter !== "all" && guessTypeFromTitle(r.result.title) !== typeFilter) return false;
       if (domainFilter !== "all" && r.domain !== domainFilter) return false;
       if (freeOnly && !r.result.isFree) return false;
+      if (imagesOnly && !r.result.thumbnailUrl) return false;
       return true;
     });
     if (sort !== "relevance") {
@@ -111,7 +113,7 @@ export default function PublicSearchPage() {
       });
     }
     return list;
-  }, [allResults, sort, typeFilter, domainFilter, freeOnly]);
+  }, [allResults, sort, typeFilter, domainFilter, freeOnly, imagesOnly]);
 
   const typeItems = { all: "All types", ...Object.fromEntries(PRODUCT_TYPES.filter((t) => availableTypes.has(t.value)).map((t) => [t.value, t.label])) };
   const domainItems = { all: "All sources", ...Object.fromEntries([...availableDomains].sort().map((d) => [d, SITE_LABELS[d] ?? d])) };
@@ -177,6 +179,13 @@ export default function PublicSearchPage() {
           >
             Free Only
           </button>
+          <button
+            onClick={() => setImagesOnly((v) => !v)}
+            aria-pressed={imagesOnly}
+            className={`text-sm px-3 h-8 rounded-lg border transition-colors ${imagesOnly ? "bg-primary text-primary-foreground border-primary" : "border-input text-muted-foreground hover:text-foreground"}`}
+          >
+            Has Image
+          </button>
           <Select items={sortItems} value={sort} onValueChange={(v) => setSort(v as SortMode)}>
             <SelectTrigger className="w-[140px] ml-auto"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -202,6 +211,7 @@ export default function PublicSearchPage() {
               key={result.url}
               result={result}
               siteName={siteName}
+              hideIfImageFails={imagesOnly}
               onAdd={signedIn ? () => openAddDialog(result, siteName, domain) : undefined}
               alreadySaved={savedUrls.has(result.url)}
             />

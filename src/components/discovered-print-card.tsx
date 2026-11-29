@@ -19,6 +19,7 @@ import type { DiscoveredPrint, Product } from "@/lib/types";
 export function DiscoveredPrintCard({
   item,
   now,
+  hideIfImageFails,
   onSaved,
   onHidden,
   animationDelayMs,
@@ -28,6 +29,7 @@ export function DiscoveredPrintCard({
 }: {
   item: DiscoveredPrint;
   now: number | null;
+  hideIfImageFails?: boolean;
   onSaved: (product: Product) => void;
   onHidden: (id: number) => void;
   /** Staggers this card's entrance animation relative to its grid siblings. */
@@ -91,8 +93,8 @@ export function DiscoveredPrintCard({
     }
   };
 
-  // No picture, no card (it's back on the next page load if the image is).
-  if (imageFailed) return null;
+  // With the "Has Image" filter on, an image that won't load counts as none.
+  if (imageFailed && hideIfImageFails) return null;
 
   return (
     <div

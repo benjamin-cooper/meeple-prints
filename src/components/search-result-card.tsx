@@ -16,9 +16,10 @@ interface Props {
   type: string;
   gameId: number;
   onSaved: (product: Product) => void;
+  hideIfImageFails?: boolean;
 }
 
-export function SearchResultCard({ result, domain, siteName, type, gameId, onSaved }: Props) {
+export function SearchResultCard({ result, domain, siteName, type, gameId, onSaved, hideIfImageFails }: Props) {
   const [saving, setSaving] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
   const [saved, setSaved] = useState(result.alreadySaved);
@@ -59,7 +60,7 @@ export function SearchResultCard({ result, domain, siteName, type, gameId, onSav
     }
   };
 
-  if (imageFailed) return null;
+  if (imageFailed && hideIfImageFails) return null;
 
   return (
     <div className="flex flex-col rounded-lg border border-border bg-card overflow-hidden">

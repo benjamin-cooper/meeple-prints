@@ -51,3 +51,27 @@ export async function GET() {
     results,
   });
 }
+
+/**
+ * POST { game, items: [{ title, domain }] } (max 40): what the screen would
+ * say about these titles. For measuring it against results already hidden or
+ * kept by hand before changing its prompt. Stores nothing.
+ */
+export async function POST(request: Request) {
+  const body = (await request.json().catch(() => null)) as { game?: unknown; items?: unknown } | null;
+  const items = Array.isArray(body?.items) ? (body.items as { title?: unknown; domain?: unknown }[]).slice(0, 40) : [];
+  if (typeof body?.game !== "string" || items.length === 0) {
+    return Response.json({ error: "game and items are required." }, { status: 400 });
+  }
+  const candidates = items.map((it, i) => ({
+    url: `test-${i}`,
+    title: String(it.title ?? "").slice(0, 300),
+    domain: String(it.domain ?? ""),
+  }));
+  const replies: JudgeReply[] = [];
+  const rejected = await judgeResults(body.game, candidates, { onReply: (r) => replies.push(r) });
+  return Response.json({
+    verdicts: candidates.map((c) => rejected.get(c.url) ?? "keep"),
+    failures: replies.filter((r) => r.error || r.stopReason !== "end_turn"),
+  });
+}

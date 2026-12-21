@@ -54,14 +54,49 @@ export async function GET() {
   });
 }
 
+const TEST_MODELS = ["claude-haiku-4-5-20251001", "claude-haiku-5-5"];
+
+interface Variant {
+  model?: string;
+  strictMinis?: boolean;
+}
+
+/** Only the listed models, so a request can't run an expensive one. */
+function readVariant(raw: unknown): Variant {
+  const v = (raw ?? {}) as { model?: unknown; strictMinis?: unknown };
+  return {
+    model: TEST_MODELS.find((m) => m === v.model),
+    strictMinis: v.strictMinis === true,
+  };
+}
+
+function usageOf(replies: JudgeReply[]) {
+  return replies.reduce(
+    (sum, r) => ({
+      input: sum.input + (r.usage?.input_tokens ?? 0),
+      output: sum.output + (r.usage?.output_tokens ?? 0),
+    }),
+    { input: 0, output: 0 }
+  );
+}
+
 /**
- * POST { game, items: [{ title, domain }] } (max 40): what the screen would
- * say about these titles. For measuring it against results already hidden or
- * kept by hand before changing its prompt. Stores nothing.
+ * POST { game, items: [{ title, domain }], variant? } (max 40): what the screen
+ * would say about these titles. For measuring it against results already hidden or
+ * kept by hand before changing its prompt or model. Stores nothing.
  */
 export async function POST(request: Request) {
-  const body = (await request.json().catch(() => null)) as { game?: unknown; items?: unknown; live?: unknown } | null;
-  if (typeof body?.game === "string" && body.live === true) return Response.json(await liveDryRun(body.game));
+  const body = (await request.json().catch(() => null)) as {
+    game?: unknown;
+    items?: unknown;
+    live?: unknown;
+    variant?: unknown;
+    variants?: unknown;
+  } | null;
+  if (typeof body?.game === "string" && body.live === true) {
+    const variants = Array.isArray(body.variants) ? body.variants.slice(0, 4).map(readVariant) : null;
+    return Response.json(variants ? await liveCompare(body.game, variants) : await liveDryRun(body.game));
+  }
   const items = Array.isArray(body?.items) ? (body.items as { title?: unknown; domain?: unknown }[]).slice(0, 40) : [];
   if (typeof body?.game !== "string" || items.length === 0) {
     return Response.json({ error: "game and items are required." }, { status: 400 });
@@ -72,11 +107,39 @@ export async function POST(request: Request) {
     domain: String(it.domain ?? ""),
   }));
   const replies: JudgeReply[] = [];
-  const rejected = await judgeResults(body.game, candidates, { onReply: (r) => replies.push(r) });
+  const rejected = await judgeResults(body.game, candidates, {
+    ...readVariant(body.variant),
+    onReply: (r) => replies.push(r),
+  });
   return Response.json({
     verdicts: candidates.map((c) => rejected.get(c.url) ?? "keep"),
     failures: replies.filter((r) => r.error || r.stopReason !== "end_turn"),
+    usage: usageOf(replies),
   });
+}
+
+/** One live search, screened once per variant with descriptions, as a scan would. */
+async function liveCompare(game: string, variants: Variant[]) {
+  const outcomes = await searchAllProviders(game, getProviderCredentials());
+  const candidates = outcomes.flatMap((o) =>
+    o.results.map((r) => ({ url: r.url, title: r.title, domain: o.domain, description: r.description }))
+  );
+  const runs: { rejected: Awaited<ReturnType<typeof judgeResults>>; replies: JudgeReply[] }[] = [];
+  for (const variant of variants) {
+    const replies: JudgeReply[] = [];
+    const rejected = await judgeResults(game, candidates, { ...variant, onReply: (r) => replies.push(r) });
+    runs.push({ rejected, replies });
+  }
+  return {
+    rows: candidates.map((c) => ({
+      url: c.url,
+      domain: c.domain,
+      title: c.title,
+      verdicts: runs.map((run) => run.rejected.get(c.url) ?? "keep"),
+    })),
+    failures: runs.map((run) => run.replies.filter((r) => r.error || r.stopReason !== "end_turn")),
+    usage: runs.map((run) => usageOf(run.replies)),
+  };
 }
 
 /**

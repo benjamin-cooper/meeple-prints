@@ -21,7 +21,7 @@ import { NON_3D_PRINT_PATTERN } from "./non-3d-print-terms";
 import { guessTypeFromTitle } from "./guess-type";
 import { dropGuardVerdict } from "../drop-guard";
 import { isGameSpecificMiscResult, MISC_SEARCH_TERMS } from "./misc-terms";
-import { buildPrompt, judgeResults, parseVerdicts, shouldJudge } from "./llm-judge";
+import { buildPrompt, judgeResults, modelSettings, parseVerdicts, shouldJudge } from "./llm-judge";
 import { cleanDescription } from "./description";
 
 /** Every general rule a real result for `game` has to survive. */
@@ -274,4 +274,16 @@ test("the AI screen reads a fenced reply with an explanation after it", () => {
     ["different-game", "keep"]
   );
   assert.deepEqual(parseVerdicts("Looking at [these] results, I", 2), ["keep", "keep"]);
+});
+
+test("the judge sends each model only settings it accepts", () => {
+  assert.deepEqual(modelSettings("claude-haiku-4-5-20251001", 10), { max_tokens: 440, temperature: 0 });
+  assert.deepEqual(modelSettings("claude-haiku-5-5", 10), { max_tokens: 616, thinking: { type: "disabled" } });
+});
+
+test("the miniatures rule is only added when asked for", () => {
+  const items = [{ url: "a", title: "Stone Golem", domain: "etsy.com" }];
+  assert.doesNotMatch(buildPrompt("Inferno", items).system, /Miniatures, figurines/);
+  assert.match(buildPrompt("Inferno", items, { strictMinis: true }).system, /made for the board game "Inferno"/);
+  assert.match(buildPrompt("Miscellaneous", items, { strictMinis: true }).system, /not wanted here/);
 });

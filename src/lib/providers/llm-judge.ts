@@ -45,7 +45,29 @@ function decodeEntities(text: string): string {
   return text.replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">");
 }
 
-export function buildPrompt(gameName: string, candidates: JudgeCandidate[]): { system: string; user: string } {
+/** Instructions being tried from the self-test route. Scans don't set these. */
+export interface PromptOptions {
+  strictMinis?: boolean;
+}
+
+// Generic minis and terrain slipped through as "generic accessories" (a stone
+// golem under Inferno) and were hidden by hand.
+function minisRule(gameName: string): string {
+  if (gameName === MISC_GAME_NAME) {
+    return "Miniatures, figurines, statues, busts, terrain, scenery, pillars and dioramas are not wanted here, even generic ones: answer off-topic. This overrides the keep rule above.\n";
+  }
+  return (
+    `Miniatures, figurines, statues, busts, terrain, scenery and dioramas are NOT generic accessories. Answer off-topic for them unless ` +
+    `the title or description shows they are made for the board game "${gameName}" (they name it as a game, or are clearly one of its pieces). ` +
+    "Sharing a word with the game's name is not enough. This overrides the keep rule above.\n"
+  );
+}
+
+export function buildPrompt(
+  gameName: string,
+  candidates: JudgeCandidate[],
+  options: PromptOptions = {}
+): { system: string; user: string } {
   const isMisc = gameName === MISC_GAME_NAME;
   const intro =
     "You screen search results for a personal catalog of 3D-printable accessories (inserts, organizers, trays, tokens, " +
@@ -73,7 +95,7 @@ export function buildPrompt(gameName: string, candidates: JudgeCandidate[]): { s
       "- off-topic: clearly not a 3D-printable board-game accessory at all (planner, spreadsheet, ebook, art print, wallpaper, template, software, jewelry, craft pattern, spiritual download, other hobby).\n";
 
   const system =
-    intro + rules + "\nWhen in doubt, answer keep: wrongly hiding a real result is worse than showing a bad one.\n" +
+    intro + rules + (options.strictMinis ? minisRule(gameName) : "") + "\nWhen in doubt, answer keep: wrongly hiding a real result is worse than showing a bad one.\n" +
     'Reply with ONLY a JSON array, one entry per numbered result, like [{"i":1,"v":"keep"},{"i":2,"v":"off-topic"}]. No explanation before or after it.';
 
   const user = candidates
@@ -103,7 +125,7 @@ export function parseVerdicts(text: string, count: number): JudgeVerdict[] {
   return verdicts;
 }
 
-interface JudgeOptions {
+interface JudgeOptions extends PromptOptions {
   apiKey?: string;
   model?: string;
   timeoutMs?: number;
@@ -118,6 +140,17 @@ export interface JudgeReply {
   text: string | null;
   error: string | null;
   ms: number;
+  usage?: { input_tokens: number; output_tokens: number };
+}
+
+/**
+ * Haiku 4.5 takes a temperature. Later models reject it, think by default
+ * (which eats the reply limit) and use about 30% more tokens for the same text.
+ */
+export function modelSettings(model: string, count: number) {
+  const maxTokens = 200 + count * 24;
+  if (model.startsWith("claude-haiku-4-5")) return { max_tokens: maxTokens, temperature: 0 };
+  return { max_tokens: Math.ceil(maxTokens * 1.4), thinking: { type: "disabled" } };
 }
 
 /** Map of url -> verdict for the results to reject; kept results are absent. */
@@ -133,7 +166,8 @@ export async function judgeResults(
   const doFetch = options.fetchImpl ?? fetch;
   for (let offset = 0; offset < candidates.length; offset += CHUNK_SIZE) {
     const chunk = candidates.slice(offset, offset + CHUNK_SIZE);
-    const { system, user } = buildPrompt(gameName, chunk);
+    const { system, user } = buildPrompt(gameName, chunk, options);
+    const model = options.model ?? process.env.JUDGE_MODEL ?? DEFAULT_MODEL;
     const startedAt = Date.now();
     const report = (r: Partial<JudgeReply>) =>
       options.onReply?.({ status: null, stopReason: null, text: null, error: null, ms: Date.now() - startedAt, ...r });
@@ -142,11 +176,10 @@ export async function judgeResults(
         method: "POST",
         headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
         body: JSON.stringify({
-          model: options.model ?? process.env.JUDGE_MODEL ?? DEFAULT_MODEL,
-          // Generous on purpose: the model sometimes fences the JSON or adds a
-          // sentence after it, and a tight cap truncated replies (seen live).
-          max_tokens: 200 + chunk.length * 24,
-          temperature: 0,
+          model,
+          // The reply limit is generous on purpose: the model sometimes fences
+          // the JSON or adds a sentence after it, and a tight cap cut replies.
+          ...modelSettings(model, chunk.length),
           system,
           messages: [{ role: "user", content: user }],
         }),
@@ -157,9 +190,13 @@ export async function judgeResults(
         report({ status: res.status, error: (await res.text().catch(() => "")).slice(0, 300) });
         continue;
       }
-      const data = (await res.json()) as { content?: { type: string; text?: string }[]; stop_reason?: string };
+      const data = (await res.json()) as {
+        content?: { type: string; text?: string }[];
+        stop_reason?: string;
+        usage?: JudgeReply["usage"];
+      };
       const text = data.content?.find((b) => b.type === "text")?.text ?? "";
-      report({ status: res.status, stopReason: data.stop_reason ?? null, text });
+      report({ status: res.status, stopReason: data.stop_reason ?? null, text, usage: data.usage });
       if (data.stop_reason === "max_tokens") console.warn(`[judge] ${gameName}: reply was cut off at the token limit`);
       parseVerdicts(text, chunk.length).forEach((verdict, i) => {
         if (verdict !== "keep") rejected.set(chunk[i].url, verdict);

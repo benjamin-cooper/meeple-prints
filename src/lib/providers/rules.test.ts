@@ -284,6 +284,6 @@ test("the judge sends each model only settings it accepts", () => {
 test("the miniatures rule is only added when asked for", () => {
   const items = [{ url: "a", title: "Stone Golem", domain: "etsy.com" }];
   assert.doesNotMatch(buildPrompt("Inferno", items).system, /Miniatures, figurines/);
-  assert.match(buildPrompt("Inferno", items, { strictMinis: true }).system, /made for the board game "Inferno"/);
+  assert.match(buildPrompt("Inferno", items, { strictMinis: true }).system, /uses "Inferno" as the name of this game/);
   assert.match(buildPrompt("Miscellaneous", items, { strictMinis: true }).system, /not wanted here/);
 });

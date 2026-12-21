@@ -57,9 +57,11 @@ function minisRule(gameName: string): string {
     return "Miniatures, figurines, statues, busts, terrain, scenery, pillars and dioramas are not wanted here, even generic ones: answer off-topic. This overrides the keep rule above.\n";
   }
   return (
-    `Miniatures, figurines, statues, busts, terrain, scenery and dioramas are NOT generic accessories. Answer off-topic for them unless ` +
-    `the title or description shows they are made for the board game "${gameName}" (they name it as a game, or are clearly one of its pieces). ` +
-    "Sharing a word with the game's name is not enough. This overrides the keep rule above.\n"
+    `Miniatures, figurines, statues, busts, terrain, scenery and dioramas need this game behind them. Keep them when the title or ` +
+    `description uses "${gameName}" as the name of this game (such as "${gameName} miniatures", "${gameName} mini expansion" or "for ${gameName}"), ` +
+    "or when they are clearly pieces from it. Answer off-topic when the name is absent, or is only an ordinary word describing the object " +
+    `(for a game called "Harbor", a harbor diorama is just a harbor). This does not cover tokens, meeples, inserts or organizers. ` +
+    "For the items it does cover, it overrides the keep rule above.\n"
   );
 }
 

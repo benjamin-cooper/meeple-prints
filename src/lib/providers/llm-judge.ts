@@ -45,11 +45,6 @@ function decodeEntities(text: string): string {
   return text.replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">");
 }
 
-/** Instructions being tried from the self-test route. Scans don't set these. */
-export interface PromptOptions {
-  strictMinis?: boolean;
-}
-
 // Generic minis and terrain slipped through as "generic accessories" (a stone
 // golem under Inferno) and were hidden by hand.
 function minisRule(gameName: string): string {
@@ -65,11 +60,7 @@ function minisRule(gameName: string): string {
   );
 }
 
-export function buildPrompt(
-  gameName: string,
-  candidates: JudgeCandidate[],
-  options: PromptOptions = {}
-): { system: string; user: string } {
+export function buildPrompt(gameName: string, candidates: JudgeCandidate[]): { system: string; user: string } {
   const isMisc = gameName === MISC_GAME_NAME;
   const intro =
     "You screen search results for a personal catalog of 3D-printable accessories (inserts, organizers, trays, tokens, " +
@@ -97,7 +88,7 @@ export function buildPrompt(
       "- off-topic: clearly not a 3D-printable board-game accessory at all (planner, spreadsheet, ebook, art print, wallpaper, template, software, jewelry, craft pattern, spiritual download, other hobby).\n";
 
   const system =
-    intro + rules + (options.strictMinis ? minisRule(gameName) : "") + "\nWhen in doubt, answer keep: wrongly hiding a real result is worse than showing a bad one.\n" +
+    intro + rules + minisRule(gameName) + "\nWhen in doubt, answer keep: wrongly hiding a real result is worse than showing a bad one.\n" +
     'Reply with ONLY a JSON array, one entry per numbered result, like [{"i":1,"v":"keep"},{"i":2,"v":"off-topic"}]. No explanation before or after it.';
 
   const user = candidates
@@ -127,7 +118,7 @@ export function parseVerdicts(text: string, count: number): JudgeVerdict[] {
   return verdicts;
 }
 
-interface JudgeOptions extends PromptOptions {
+interface JudgeOptions {
   apiKey?: string;
   model?: string;
   timeoutMs?: number;
@@ -168,7 +159,7 @@ export async function judgeResults(
   const doFetch = options.fetchImpl ?? fetch;
   for (let offset = 0; offset < candidates.length; offset += CHUNK_SIZE) {
     const chunk = candidates.slice(offset, offset + CHUNK_SIZE);
-    const { system, user } = buildPrompt(gameName, chunk, options);
+    const { system, user } = buildPrompt(gameName, chunk);
     const model = options.model ?? process.env.JUDGE_MODEL ?? DEFAULT_MODEL;
     const startedAt = Date.now();
     const report = (r: Partial<JudgeReply>) =>

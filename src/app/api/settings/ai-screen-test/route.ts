@@ -58,16 +58,12 @@ const TEST_MODELS = ["claude-haiku-4-5-20251001", "claude-haiku-5-5"];
 
 interface Variant {
   model?: string;
-  strictMinis?: boolean;
 }
 
 /** Only the listed models, so a request can't run an expensive one. */
 function readVariant(raw: unknown): Variant {
-  const v = (raw ?? {}) as { model?: unknown; strictMinis?: unknown };
-  return {
-    model: TEST_MODELS.find((m) => m === v.model),
-    strictMinis: v.strictMinis === true,
-  };
+  const v = (raw ?? {}) as { model?: unknown };
+  return { model: TEST_MODELS.find((m) => m === v.model) };
 }
 
 function usageOf(replies: JudgeReply[]) {
@@ -83,7 +79,7 @@ function usageOf(replies: JudgeReply[]) {
 /**
  * POST { game, items: [{ title, domain }], variant? } (max 40): what the screen
  * would say about these titles. For measuring it against results already hidden or
- * kept by hand before changing its prompt or model. Stores nothing.
+ * kept by hand before changing its model. Stores nothing.
  */
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as {

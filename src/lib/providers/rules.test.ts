@@ -281,9 +281,9 @@ test("the judge sends each model only settings it accepts", () => {
   assert.deepEqual(modelSettings("claude-haiku-5-5", 10), { max_tokens: 616, thinking: { type: "disabled" } });
 });
 
-test("the miniatures rule is only added when asked for", () => {
+test("the AI screen is told generic miniatures don't belong to a game", () => {
   const items = [{ url: "a", title: "Stone Golem", domain: "etsy.com" }];
-  assert.doesNotMatch(buildPrompt("Inferno", items).system, /Miniatures, figurines/);
-  assert.match(buildPrompt("Inferno", items, { strictMinis: true }).system, /uses "Inferno" as the name of this game/);
-  assert.match(buildPrompt("Miscellaneous", items, { strictMinis: true }).system, /not wanted here/);
+  assert.match(buildPrompt("Inferno", items).system, /uses "Inferno" as the name of this game/);
+  assert.match(buildPrompt("Inferno", items).system, /does not cover tokens, meeples, inserts or organizers/);
+  assert.match(buildPrompt("Miscellaneous", items).system, /not wanted here, even generic ones/);
 });

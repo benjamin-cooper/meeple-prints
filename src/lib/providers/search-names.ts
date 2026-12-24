@@ -9,6 +9,7 @@ const SEARCH_NAMES: Record<string, string> = {
   "Orléans: Big Box": "Orleans",
   "Orloj: The Prague Astronomical Clock": "Orloj",
   "Ostia: Mariner Edition": "Ostia",
+  "Sankoré: The Pride of Mansa Musa": "Sankore",
   "Shackleton Base: A Journey to the Moon": "Shackleton Base",
 };
 

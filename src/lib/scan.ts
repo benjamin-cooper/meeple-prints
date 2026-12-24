@@ -20,6 +20,7 @@ import {
 import { MISC_GAME_BGG_ID, LISTING_HIDE_REASONS } from "@/lib/constants";
 import { MISC_SEARCH_TERMS } from "@/lib/providers/misc-terms";
 import { judgeResults, shouldJudge } from "@/lib/providers/llm-judge";
+import { searchName } from "@/lib/providers/search-names";
 
 /**
  * searchAllProviders already dedupes cross-domain matches within one call,
@@ -135,7 +136,7 @@ export async function scanGame(
   const collisionExclusion = KNOWN_COLLISION_EXCLUSIONS[game.name];
   const queries = options?.queries ?? [
     {
-      term: game.name,
+      term: searchName(game.name),
       extraFilter: (title: string) =>
         (!collisionExclusion || !collisionExclusion.test(title)) &&
         !WARGAMING_SCALE_PATTERN.test(title) &&

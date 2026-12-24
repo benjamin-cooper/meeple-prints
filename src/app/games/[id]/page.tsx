@@ -16,6 +16,7 @@ import { ProductCard } from "@/components/product-card";
 import { ProductDialog } from "@/components/product-dialog";
 import { SearchResultsAggregator } from "@/components/search-results-aggregator";
 import { searchLinksForGame } from "@/lib/search-links";
+import { searchName } from "@/lib/providers/search-names";
 import { MISC_GAME_BGG_ID, isNoisyGame } from "@/lib/constants";
 import type { ProviderOutcome, ProviderResult } from "@/lib/providers/types";
 import type { Game, GameSummary, Product } from "@/lib/types";
@@ -233,7 +234,7 @@ export default function GameDetailPage({ params }: { params: Promise<{ id: strin
               MakerWorld can&apos;t be searched automatically, so browse it directly instead:
             </p>
             <div className="flex flex-wrap gap-2">
-              {searchLinksForGame(game.name).map((s) => (
+              {searchLinksForGame(searchName(game.name)).map((s) => (
                 <a
                   key={s.key}
                   href={s.url}

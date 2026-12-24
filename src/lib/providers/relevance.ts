@@ -20,6 +20,10 @@ const GENERIC_WORDS = new Set([
 
 function tokenize(text: string): string[] {
   return text
+    // Sellers often drop accents ("Orleans" for "Orléans"), and an accented
+    // letter would otherwise split the word in two.
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, " ")
     .split(/\s+/)

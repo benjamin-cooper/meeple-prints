@@ -36,6 +36,9 @@
  * z-scale model-railway noise, not a real result.
  */
 export const KNOWN_COLLISION_EXCLUSIONS: Record<string, RegExp> = {
+  // Searched as plain "Orleans" (see search-names.ts), which also matches the
+  // city and its football team.
+  "Orléans: Big Box": /new orleans|\bsaints\b|maid of orl/i,
   // "lds"/"relief society"/"baptismal"/"general conference" added in the
   // fifth audit -- LDS/Mormon religious-education content ("covenant" is a
   // significant term in LDS theology), same collision shape as the

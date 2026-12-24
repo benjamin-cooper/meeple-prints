@@ -11,6 +11,7 @@
  */
 import { judgeResults, shouldJudge, type JudgeReply } from "@/lib/providers/llm-judge";
 import { searchAllProviders } from "@/lib/providers";
+import { searchName } from "@/lib/providers/search-names";
 import { getProviderCredentials } from "@/lib/providers/env-credentials";
 
 export const dynamic = "force-dynamic";
@@ -116,7 +117,7 @@ export async function POST(request: Request) {
 
 /** One live search, screened once per variant with descriptions, as a scan would. */
 async function liveCompare(game: string, variants: Variant[]) {
-  const outcomes = await searchAllProviders(game, getProviderCredentials());
+  const outcomes = await searchAllProviders(searchName(game), getProviderCredentials());
   const candidates = outcomes.flatMap((o) =>
     o.results.map((r) => ({ url: r.url, title: r.title, domain: o.domain, description: r.description }))
   );
@@ -144,7 +145,7 @@ async function liveCompare(game: string, variants: Variant[]) {
  * to see exactly what a real scan would send and get. Stores nothing.
  */
 async function liveDryRun(game: string) {
-  const outcomes = await searchAllProviders(game, getProviderCredentials());
+  const outcomes = await searchAllProviders(searchName(game), getProviderCredentials());
   const candidates = outcomes.flatMap((o) =>
     o.results.map((r) => ({ url: r.url, title: r.title, domain: o.domain, description: r.description }))
   );

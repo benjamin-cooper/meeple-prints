@@ -60,7 +60,8 @@ export interface DiscoveredPrint {
   likesCount: number | null;
   createdAt: string;
   lastSeenAt: string;
-  game: GameSummary;
+  /** One cached row per game whose search found this listing. */
+  copies: { id: number; game: GameSummary }[];
 }
 
 export type CatalogItem =

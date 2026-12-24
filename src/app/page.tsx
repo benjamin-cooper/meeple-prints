@@ -32,7 +32,7 @@ type GameWithScan = Game & { lastScannedAt: string | null };
 const PAGE_SIZE = 60;
 
 function itemGames(item: CatalogItem): GameSummary[] {
-  return item.kind === "saved" ? item.games : [item.game];
+  return item.kind === "saved" ? item.games : item.copies.map((c) => c.game);
 }
 
 interface FilterState {
@@ -337,9 +337,15 @@ export default function CatalogPage() {
   };
   const removeLocal = (id: number) =>
     setItems((prev) => prev?.filter((i) => !(i.kind === "saved" && i.id === id)) ?? prev);
-  const hideDiscovered = (id: number) => {
-    setItems((prev) => prev?.filter((i) => !(i.kind === "discovered" && i.id === id)) ?? prev);
-    setHiddenCount((c) => c + 1);
+  // Takes row ids: hiding a listing for one of its games leaves the card with the others.
+  const hideDiscovered = (ids: number[]) => {
+    setItems((prev) => prev?.flatMap((i): CatalogItem[] => {
+      if (i.kind !== "discovered") return [i];
+      const copies = i.copies.filter((c) => !ids.includes(c.id));
+      if (copies.length === i.copies.length) return [i];
+      return copies.length ? [{ ...i, copies }] : [];
+    }) ?? prev);
+    setHiddenCount((c) => c + ids.length);
   };
 
   const selectedItems = useMemo(() => filtered.filter((i) => selectedKeys.has(itemKey(i))), [filtered, selectedKeys]);
@@ -377,7 +383,7 @@ export default function CatalogPage() {
               url: item.url, title: item.title, thumbnailUrl: item.thumbnailUrl, domain: item.domain,
               siteName: item.siteName, creator: item.creator, price: item.price, currency: item.currency,
               isFree: item.isFree, siteRating: item.rating, siteRatingCount: item.ratingCount,
-              siteLikesCount: item.likesCount, type: item.type, status: "wishlist", gameIds: [item.game.id],
+              siteLikesCount: item.likesCount, type: item.type, status: "wishlist", gameIds: item.copies.map((c) => c.game.id),
             }),
           }).then(async (res) => {
             if (!res.ok) throw new Error();
@@ -399,19 +405,20 @@ export default function CatalogPage() {
     setBulking(true);
     try {
       const results = await Promise.allSettled(
-        selectedDiscovered.map((item) =>
-          fetch("/api/catalog/hide", {
+        selectedDiscovered.map((item) => {
+          const ids = item.copies.map((c) => c.id);
+          return fetch("/api/catalog/hide", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ id: item.id, reason }),
+            body: JSON.stringify({ ids, reason }),
           }).then((res) => {
             if (!res.ok) throw new Error();
-            return item.id;
-          })
-        )
+            return ids;
+          });
+        })
       );
-      const succeeded = results.filter((r): r is PromiseFulfilledResult<number> => r.status === "fulfilled");
-      succeeded.forEach((r) => hideDiscovered(r.value));
+      const succeeded = results.filter((r): r is PromiseFulfilledResult<number[]> => r.status === "fulfilled");
+      hideDiscovered(succeeded.flatMap((r) => r.value));
       toast.success(`Hid ${succeeded.length} of ${selectedDiscovered.length}.`);
       exitSelectMode();
     } finally {

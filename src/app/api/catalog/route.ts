@@ -19,6 +19,7 @@
 import { prisma } from "@/lib/prisma";
 import { MISC_GAME_BGG_ID } from "@/lib/constants";
 import { isGameSpecificMiscResult } from "@/lib/providers/misc-terms";
+import { mergeListings } from "@/lib/merge-listings";
 
 export async function GET() {
   const [products, discovered, hiddenCount] = await Promise.all([
@@ -37,12 +38,12 @@ export async function GET() {
   const savedUrls = new Set(products.map((p) => p.url));
 
   const saved = products.map((p) => ({ ...p, kind: "saved" as const }));
-  const notYetSaved = discovered
+  const unsaved = discovered
     .filter((d) => !savedUrls.has(d.url))
     // Applied at read time so rows found before this rule existed disappear
     // from view immediately (the nightly cleanup then deletes them).
-    .filter((d) => !(d.game.bggId === MISC_GAME_BGG_ID && isGameSpecificMiscResult(d.title)))
-    .map((d) => ({
+    .filter((d) => !(d.game.bggId === MISC_GAME_BGG_ID && isGameSpecificMiscResult(d.title)));
+  const notYetSaved = mergeListings(unsaved).map((d) => ({
       id: d.id,
       url: d.url,
       title: d.title,
@@ -59,7 +60,7 @@ export async function GET() {
       likesCount: d.likesCount,
       createdAt: d.firstSeenAt,
       lastSeenAt: d.lastSeenAt,
-      game: d.game,
+      copies: d.copies,
       kind: "discovered" as const,
     }));
 

@@ -91,6 +91,9 @@ export const HIDE_REASONS = [
  * these instead of a person's reason, so the Hidden page can show -- and let
  * you filter for -- exactly what it decided, and unhide any mistake.
  */
+/** Reasons that are about the listing itself, so they hold for every game that finds it. */
+export const LISTING_HIDE_REASONS = ["off-topic", "not-3d-print", "low-quality"];
+
 export const AUTO_HIDE_REASONS = [
   { value: "auto:wrong-game", label: "Auto: different game" },
   { value: "auto:off-topic", label: "Auto: not board-game related" },

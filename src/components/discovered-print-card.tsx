@@ -7,7 +7,7 @@ import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
-  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
+  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { RatingRow } from "@/components/rating-row";
 import { typeLabel, HIDE_REASONS } from "@/lib/constants";
@@ -31,7 +31,7 @@ export function DiscoveredPrintCard({
   now: number | null;
   hideIfImageFails?: boolean;
   onSaved: (product: Product) => void;
-  onHidden: (id: number) => void;
+  onHidden: (ids: number[]) => void;
   /** Staggers this card's entrance animation relative to its grid siblings. */
   animationDelayMs?: number;
   selectMode?: boolean;
@@ -42,18 +42,20 @@ export function DiscoveredPrintCard({
   const [hiding, setHiding] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
 
-  const handleHide = async (reason: string) => {
+  // By default every game's copy goes; "Not for X" passes just that one.
+  const handleHide = async (reason: string, ids = item.copies.map((c) => c.id)) => {
     setHiding(true);
     try {
       const res = await fetch("/api/catalog/hide", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: item.id, reason }),
+        body: JSON.stringify({ ids, reason }),
       });
       if (!res.ok) throw new Error("Couldn't hide that.");
-      onHidden(item.id);
+      onHidden(ids);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Couldn't hide that.");
+    } finally {
       setHiding(false);
     }
   };
@@ -79,7 +81,7 @@ export function DiscoveredPrintCard({
           siteLikesCount: item.likesCount,
           type: item.type,
           status: "wishlist",
-          gameIds: [item.game.id],
+          gameIds: item.copies.map((c) => c.game.id),
         }),
       });
       const data = await res.json();
@@ -133,7 +135,7 @@ export function DiscoveredPrintCard({
         >
           <X className="size-3" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
+        <DropdownMenuContent align="end" className="w-auto min-w-48">
           {HIDE_REASONS.map((r) => {
             const Icon = HIDE_REASON_ICONS[r.value];
             return (
@@ -142,6 +144,16 @@ export function DiscoveredPrintCard({
               </DropdownMenuItem>
             );
           })}
+          {item.copies.length > 1 && (
+            <>
+              <DropdownMenuSeparator />
+              {item.copies.map((c) => (
+                <DropdownMenuItem key={c.id} onClick={() => handleHide("wrong-game", [c.id])}>
+                  Not for {c.game.name}
+                </DropdownMenuItem>
+              ))}
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
 
@@ -151,9 +163,13 @@ export function DiscoveredPrintCard({
         </a>
         <RatingRow rating={item.rating} ratingCount={item.ratingCount} likesCount={item.likesCount} />
 
-        <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-secondary text-secondary-foreground w-fit">
-          {item.game.name}
-        </span>
+        <div className="flex flex-wrap gap-1">
+          {item.copies.map((c) => (
+            <span key={c.id} className="text-[11px] px-1.5 py-0.5 rounded-full bg-secondary text-secondary-foreground">
+              {c.game.name}
+            </span>
+          ))}
+        </div>
 
         <div className="mt-auto pt-2 flex items-center justify-between gap-2">
           {/* A filament-spool color chip, echoing the status palette's own

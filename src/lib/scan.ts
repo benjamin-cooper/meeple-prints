@@ -17,7 +17,7 @@ import {
   DOLLHOUSE_MINIATURE_PATTERN,
   failsEtsyPrintSignal,
 } from "@/lib/providers/known-collisions";
-import { MISC_GAME_BGG_ID } from "@/lib/constants";
+import { MISC_GAME_BGG_ID, LISTING_HIDE_REASONS } from "@/lib/constants";
 import { MISC_SEARCH_TERMS } from "@/lib/providers/misc-terms";
 import { judgeResults, shouldJudge } from "@/lib/providers/llm-judge";
 
@@ -187,6 +187,16 @@ export async function scanGame(
   // they can be reviewed on the Hidden page and aren't re-judged next scan.
   const autoHidden = await judgeNewResults(game, outcomes, savedUrls);
 
+  // A listing you removed stays removed when another game's search turns it up.
+  const removed = new Map(
+    (
+      await prisma.discoveredPrint.findMany({
+        where: { url: { in: urls }, hidden: true, hideReason: { in: LISTING_HIDE_REASONS } },
+        select: { url: true, hideReason: true },
+      })
+    ).map((r) => [r.url, r.hideReason])
+  );
+
   await Promise.all(
     outcomes.flatMap((o) =>
       o.results.map((r) => {
@@ -204,7 +214,8 @@ export async function scanGame(
           ratingCount: r.ratingCount,
           likesCount: r.likesCount,
         };
-        const reason = autoHidden.get(r.url);
+        const verdict = autoHidden.get(r.url);
+        const hideReason = removed.get(r.url) ?? (verdict && `auto:${verdict === "different-game" ? "wrong-game" : "off-topic"}`);
         // A lookup that came back empty (e.g. rate-limited) must not erase an
         // image stored by an earlier scan.
         const { thumbnailUrl, ...dataWithoutThumbnail } = data;
@@ -213,7 +224,7 @@ export async function scanGame(
           update: thumbnailUrl ? data : dataWithoutThumbnail,
           create: {
             gameId: game.id, url: r.url, ...data,
-            ...(reason ? { hidden: true, hideReason: `auto:${reason === "different-game" ? "wrong-game" : "off-topic"}` } : {}),
+            ...(hideReason ? { hidden: true, hideReason } : {}),
           },
         });
       })

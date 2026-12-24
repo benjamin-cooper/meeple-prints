@@ -20,6 +20,8 @@ import { prisma } from "@/lib/prisma";
 import { MISC_GAME_BGG_ID } from "@/lib/constants";
 import { isGameSpecificMiscResult } from "@/lib/providers/misc-terms";
 import { mergeListings } from "@/lib/merge-listings";
+import { decodeEntities } from "@/lib/text";
+import { guessTypeFromTitle } from "@/lib/providers/guess-type";
 
 export async function GET() {
   const [products, discovered, hiddenCount] = await Promise.all([
@@ -46,11 +48,13 @@ export async function GET() {
   const notYetSaved = mergeListings(unsaved).map((d) => ({
       id: d.id,
       url: d.url,
-      title: d.title,
+      // Both worked out on read, so rows cached before a fix or a new type
+      // rule pick it up without waiting to be found again.
+      title: decodeEntities(d.title),
       thumbnailUrl: d.thumbnailUrl,
       domain: d.domain,
       siteName: d.siteName,
-      type: d.type,
+      type: guessTypeFromTitle(d.title),
       creator: d.creator,
       price: d.price,
       currency: d.currency,

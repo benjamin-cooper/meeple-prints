@@ -1,5 +1,6 @@
 "use client";
 
+import { PriceTag } from "@/components/price-tag";
 import { useState } from "react";
 import { PrintImage } from "@/components/print-image";
 import { toast } from "sonner";
@@ -82,7 +83,7 @@ export function SearchResultCard({ result, domain, siteName, type, gameId, onSav
         <RatingRow rating={result.rating} ratingCount={result.ratingCount} likesCount={result.likesCount} />
         <div className="mt-auto pt-1.5 flex items-center justify-between gap-2">
           <span className="font-mono text-xs font-medium text-status-printed">
-            {result.isFree ? "Free" : result.price != null ? `$${result.price.toFixed(2)}` : "—"}
+            <PriceTag price={result.price} currency={result.currency} isFree={result.isFree} />
           </span>
           <Button size="sm" variant={saved ? "secondary" : "default"} disabled={saved || saving} onClick={handleSave}>
             {saved ? "Saved" : saving ? "Saving…" : "Save"}

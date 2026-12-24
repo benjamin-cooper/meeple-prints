@@ -6,6 +6,7 @@
  * not everyday browsing.
  */
 import { prisma } from "@/lib/prisma";
+import { decodeEntities } from "@/lib/text";
 
 export async function GET() {
   const rows = await prisma.discoveredPrint.findMany({
@@ -13,5 +14,5 @@ export async function GET() {
     orderBy: { lastSeenAt: "desc" },
     include: { game: { select: { id: true, name: true } } },
   });
-  return Response.json(rows);
+  return Response.json(rows.map((r) => ({ ...r, title: decodeEntities(r.title) })));
 }

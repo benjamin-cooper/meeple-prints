@@ -20,7 +20,7 @@ export async function GET() {
 
   const header = [
     "Title", "URL", "Games", "Type", "Status", "Price", "Free",
-    "Your Rating", "Tags", "Creator", "Notes", "Saved At",
+    "Your Rating", "Tags", "Creator", "Notes", "Saved At", "Currency",
   ];
 
   const rows = products.map((p) => {
@@ -38,6 +38,7 @@ export async function GET() {
       csvCell(p.creator),
       csvCell(p.notes),
       csvCell(p.createdAt.toISOString().slice(0, 10)),
+      csvCell(p.currency),
     ].join(",");
   });
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { PriceTag } from "@/components/price-tag";
 import { useState } from "react";
 import { PrintImage } from "@/components/print-image";
 import { Plus } from "lucide-react";
@@ -44,7 +45,7 @@ export function PublicSearchResultCard({ result, siteName, onAdd, alreadySaved, 
         <RatingRow rating={result.rating} ratingCount={result.ratingCount} likesCount={result.likesCount} />
         <div className="mt-auto pt-1.5 flex items-center justify-between gap-2">
           <span className="font-mono text-xs font-medium text-status-printed">
-            {result.isFree ? "Free" : result.price != null ? `$${result.price.toFixed(2)}` : "—"}
+            <PriceTag price={result.price} currency={result.currency} isFree={result.isFree} />
           </span>
           <span className="text-[11px] text-muted-foreground font-mono">{typeLabel(type)}</span>
         </div>

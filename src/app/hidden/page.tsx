@@ -10,6 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { SITE_LABELS, HIDE_REASONS, AUTO_HIDE_REASONS, hideReasonLabel } from "@/lib/constants";
 import { HIDE_REASON_ICONS } from "@/lib/hide-reason-icons";
+import { normalizeForSearch, matchesQuery } from "@/lib/search-text";
 
 interface HiddenPrint {
   id: number;
@@ -104,12 +105,11 @@ function HiddenPageContent() {
 
   const filtered = useMemo(() => {
     if (!items) return [];
-    const q = query.trim().toLowerCase();
     return items.filter((i) => {
       if (reasonFilter === "auto") {
         if (!i.hideReason?.startsWith("auto:")) return false;
       } else if (reasonFilter !== "all" && (i.hideReason ?? "unlabeled") !== reasonFilter) return false;
-      if (q && !i.title.toLowerCase().includes(q) && !i.game.name.toLowerCase().includes(q)) return false;
+      if (query.trim() && !matchesQuery(normalizeForSearch(`${i.title} ${i.game.name}`), query)) return false;
       return true;
     });
   }, [items, query, reasonFilter]);
@@ -117,7 +117,7 @@ function HiddenPageContent() {
   const reasonItems = {
     all: "All reasons",
     ...Object.fromEntries(HIDE_REASONS.map((r) => [r.value, r.label])),
-    auto: "Auto-hidden by AI",
+    auto: "Auto-hidden",
     unlabeled: "Unlabeled",
   };
 
@@ -203,7 +203,7 @@ function HiddenPageContent() {
         <h1 className="font-display font-extrabold uppercase text-3xl tracking-tight leading-none">Hidden</h1>
         <p className="text-sm text-muted-foreground mt-1">
           Prints dismissed as not relevant, dropped automatically as a duplicate of a better-reviewed copy, or
-          screened out by the AI (filter by &ldquo;Auto-hidden by AI&rdquo; to check its calls). Unhide one to bring it back into Catalog, or click a reason tag to set or change it.
+          screened out by the AI or no longer listed (filter by &ldquo;Auto-hidden&rdquo; to check its calls). Unhide one to bring it back into Catalog, or click a reason tag to set or change it.
         </p>
       </div>
 
@@ -230,7 +230,7 @@ function HiddenPageContent() {
               <SelectContent>
                 <SelectItem value="all">All reasons</SelectItem>
                 {HIDE_REASONS.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
-                <SelectItem value="auto">Auto-hidden by AI</SelectItem>
+                <SelectItem value="auto">Auto-hidden</SelectItem>
                 <SelectItem value="unlabeled">Unlabeled</SelectItem>
               </SelectContent>
             </Select>

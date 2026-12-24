@@ -187,6 +187,10 @@ export async function scanGame(
   // they can be reviewed on the Hidden page and aren't re-judged next scan.
   const autoHidden = await judgeNewResults(game, outcomes, savedUrls);
 
+  // Back in search results after being marked as taken down (a renewed Etsy
+  // listing, say): show it again.
+  await prisma.discoveredPrint.updateMany({ where: { url: { in: urls }, hideReason: "auto:gone" }, data: { hidden: false, hideReason: null } });
+
   // A listing you removed stays removed when another game's search turns it up.
   const removed = new Map(
     (

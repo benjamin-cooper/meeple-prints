@@ -1,4 +1,4 @@
-import { Ban, CircleSlash, FileX, Copy, ThumbsDown, MoreHorizontal, type LucideIcon } from "lucide-react";
+import { Ban, CircleSlash, FileX, Copy, ThumbsDown, MoreHorizontal, type LucideIcon, Unlink } from "lucide-react";
 
 /**
  * One glyph per HIDE_REASONS value, encoding the reason itself rather than
@@ -11,6 +11,7 @@ export const HIDE_REASON_ICONS: Record<string, LucideIcon> = {
   "off-topic": CircleSlash,
   "auto:wrong-game": Ban,
   "auto:off-topic": CircleSlash,
+  "auto:gone": Unlink,
   "not-3d-print": FileX,
   duplicate: Copy,
   "low-quality": ThumbsDown,

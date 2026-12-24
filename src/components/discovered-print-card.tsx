@@ -1,5 +1,6 @@
 "use client";
 
+import { PriceTag } from "@/components/price-tag";
 import { useState } from "react";
 import { PrintImage } from "@/components/print-image";
 import { toast } from "sonner";
@@ -177,7 +178,7 @@ export function DiscoveredPrintCard({
               the price as plain text. */}
           <span className="inline-flex items-center gap-1.5 font-mono text-xs font-medium">
             <span className={cn("size-2 rounded-full", item.isFree ? "bg-status-printed" : "bg-primary")} />
-            {item.isFree ? "Free" : item.price != null ? `$${item.price.toFixed(2)}` : "—"}
+            <PriceTag price={item.price} currency={item.currency} isFree={item.isFree} />
           </span>
           <Button size="sm" disabled={saving} onClick={handleSave}>
             {saving ? "Saving…" : "Save"}
@@ -186,7 +187,7 @@ export function DiscoveredPrintCard({
         <div className="flex items-center justify-between gap-2">
           <span className="text-[11px] text-muted-foreground font-mono">{typeLabel(item.type)}</span>
           {now !== null && (
-            <span className="text-[11px] text-muted-foreground" title="Last confirmed present in a scan">
+            <span className="text-[11px] text-muted-foreground" title="Last confirmed still listed">
               Seen {timeAgo(item.lastSeenAt, now)}
             </span>
           )}

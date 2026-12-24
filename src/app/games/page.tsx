@@ -1,5 +1,6 @@
 "use client";
 
+import { normalizeForSearch, matchesQuery } from "@/lib/search-text";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Image from "next/image";
@@ -47,8 +48,7 @@ function GamesPageContent() {
 
   const filtered = useMemo(() => {
     if (!games) return [];
-    const q = query.trim().toLowerCase();
-    let list = games.filter((g) => g.inCollection && (!q || g.name.toLowerCase().includes(q)));
+    let list = games.filter((g) => g.inCollection && matchesQuery(normalizeForSearch(g.name), query));
     const ratio = (g: Game) => {
       const s = g.discoveredStats;
       return s && s.total > 0 ? s.hidden / s.total : 0;

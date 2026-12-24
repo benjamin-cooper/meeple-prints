@@ -31,6 +31,7 @@ interface ParsedRow {
   tags: string;
   creator: string;
   notes: string;
+  currency: string;
 }
 
 interface PlannedRow extends ParsedRow {
@@ -103,6 +104,8 @@ export function ImportDialog({
       tags: cells[8] ?? "",
       creator: cells[9] ?? "",
       notes: cells[10] ?? "",
+      // Added after "Saved At", so older exports simply don't have it.
+      currency: header[12]?.trim() === "Currency" ? cells[12] ?? "" : "",
     }));
 
     setRows(parsed.map((r) => planRow(r, games)));
@@ -128,6 +131,7 @@ export function ImportDialog({
               status: row.status,
               price: row.price.trim() === "" ? null : Number(row.price),
               isFree: row.isFree.trim().toLowerCase() === "yes",
+              currency: row.currency.trim() || undefined,
               rating: row.rating.trim() === "" ? null : Number(row.rating),
               tags: row.tags.trim() ? row.tags.split(";").map((t) => t.trim()).filter(Boolean) : undefined,
               creator: row.creator.trim() || undefined,

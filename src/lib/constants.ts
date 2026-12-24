@@ -97,6 +97,7 @@ export const LISTING_HIDE_REASONS = ["off-topic", "not-3d-print", "low-quality"]
 export const AUTO_HIDE_REASONS = [
   { value: "auto:wrong-game", label: "Auto: different game" },
   { value: "auto:off-topic", label: "Auto: not board-game related" },
+  { value: "auto:gone", label: "Auto: no longer listed" },
 ] as const;
 
 export function hideReasonLabel(value: string | null): string | null {

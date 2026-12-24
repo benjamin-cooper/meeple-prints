@@ -9,6 +9,8 @@
  */
 import "dotenv/config";
 import { scanAll } from "../src/lib/scan";
+import { hideDeadListings } from "../src/lib/dead-listings";
+import { getProviderCredentials } from "../src/lib/providers/env-credentials";
 import { judgeResults, type JudgeReply } from "../src/lib/providers/llm-judge";
 
 /**
@@ -36,6 +38,9 @@ async function checkAiScreenKey(): Promise<boolean> {
   return false;
 }
 
+// Blocked by a bot check since October; a warning, so it doesn't fail every run.
+const KNOWN_BLOCKED = new Set(["Thingiverse"]);
+
 async function main() {
   const keyWorks = await checkAiScreenKey();
   // The workflow's "key check only" option: answer in seconds, scan nothing,
@@ -46,14 +51,24 @@ async function main() {
     process.stdout.write(`[${done + 1}/${total}] ${name}\n`);
   });
   console.log(`\nDone. Scanned ${result.scanned} games, found ${result.newPrints} new prints.`);
-  // A site can stop working without failing the run (Thingiverse returned
-  // nothing for weeks, unnoticed). Flag any that failed for many games.
+  // A site can stop working without stopping the scan (Thingiverse returned
+  // nothing for weeks, unnoticed). Flag any that failed for many games, and
+  // fail the run -- GitHub emails about that -- if one failed for most.
   for (const [site, failure] of Object.entries(result.siteFailures)) {
     console.log(`${site}: search failed for ${failure.games} of ${result.scanned} games. Last error: ${failure.lastError}`);
     if (failure.games >= result.scanned / 4) {
-      console.log(`::warning title=${site} search is failing::Failed for ${failure.games} of ${result.scanned} games. ${failure.lastError}`);
+      const broken = failure.games >= result.scanned / 2 && !KNOWN_BLOCKED.has(site);
+      console.log(`::${broken ? "error" : "warning"} title=${site} search is failing::Failed for ${failure.games} of ${result.scanned} games. ${failure.lastError}`);
+      if (broken) process.exitCode = 1;
     }
   }
+
+  const dead = await hideDeadListings(getProviderCredentials());
+  console.log(`Checked ${dead.checked} listings not seen lately: ${dead.hidden} gone (now hidden), ${dead.unknown} no clear answer.`);
+  for (const message of dead.broken) console.log(`::warning title=Dead listing check skipped a site::${message}, so nothing was hidden for it.`);
+
+  // Checked at the start; fail only now so a bad key doesn't stop the scan.
+  if (!keyWorks) process.exitCode = 1;
 }
 
 main()
@@ -61,4 +76,4 @@ main()
     console.error(err);
     process.exit(1);
   })
-  .finally(() => process.exit(0));
+  .finally(() => process.exit());

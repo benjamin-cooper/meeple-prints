@@ -1,5 +1,6 @@
 "use client";
 
+import { PriceTag } from "@/components/price-tag";
 import { PrintImage } from "@/components/print-image";
 import { Checkbox } from "@/components/ui/checkbox";
 import { StatusQuickSelect } from "@/components/status-quick-select";
@@ -96,7 +97,7 @@ export function ProductCard({
           <StatusQuickSelect product={product} onChanged={onStatusChange} />
           <span className="inline-flex items-center gap-1.5 font-mono text-xs font-medium">
             <span className={cn("size-2 rounded-full", product.isFree ? "bg-status-printed" : "bg-primary")} />
-            {product.isFree ? "Free" : product.price != null ? `$${product.price.toFixed(2)}` : "—"}
+            <PriceTag price={product.price} currency={product.currency} isFree={product.isFree} />
           </span>
         </div>
         <span className="text-[11px] text-muted-foreground font-mono">{typeLabel(product.type)}</span>

@@ -354,7 +354,7 @@ function ProductForm({
 
         <div className="grid grid-cols-2 gap-3 items-end">
           <div className="space-y-1.5">
-            <Label htmlFor="price">Price (USD)</Label>
+            <Label htmlFor="price">Price ({product?.currency ?? "USD"})</Label>
             <Input
               id="price" type="number" min="0" step="0.01"
               placeholder="0.00" value={form.price}

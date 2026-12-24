@@ -1,5 +1,6 @@
 "use client";
 
+import { PriceTag } from "@/components/price-tag";
 import { PrintImage } from "@/components/print-image";
 import { StatusQuickSelect } from "@/components/status-quick-select";
 import { typeLabel } from "@/lib/constants";
@@ -40,7 +41,7 @@ export function ProductRow({
         <StatusQuickSelect product={product} onChanged={onStatusChange} />
       </td>
       <td className="py-1.5 pr-3 text-sm font-mono whitespace-nowrap">
-        {product.isFree ? <span className="text-status-printed">Free</span> : product.price != null ? `$${product.price.toFixed(2)}` : "—"}
+        <span className={product.isFree ? "text-status-printed" : undefined}><PriceTag price={product.price} currency={product.currency} isFree={product.isFree} /></span>
       </td>
       <td className="py-1.5 pr-3 text-sm whitespace-nowrap">
         {product.rating ? (

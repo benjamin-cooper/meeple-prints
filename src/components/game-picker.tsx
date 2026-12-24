@@ -1,5 +1,6 @@
 "use client";
 
+import { normalizeForSearch, matchesQuery } from "@/lib/search-text";
 import { useMemo, useState } from "react";
 import Image from "next/image";
 import { Input } from "@/components/ui/input";
@@ -19,9 +20,7 @@ export function GamePicker({
   const [query, setQuery] = useState("");
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return games;
-    return games.filter((g) => g.name.toLowerCase().includes(q));
+    return games.filter((g) => matchesQuery(normalizeForSearch(g.name), query));
   }, [games, query]);
 
   const toggle = (id: number) => {

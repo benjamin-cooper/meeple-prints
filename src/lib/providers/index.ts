@@ -5,6 +5,7 @@ import { etsyProvider } from "./etsy";
 import { myminifactoryProvider } from "./myminifactory";
 import { isRelevant } from "./relevance";
 import { findDuplicateIndices } from "./dedupe";
+import { decodeEntities } from "../text";
 import type { ProviderCredentials, ProviderOutcome, SearchProvider } from "./types";
 
 export type { ProviderCredentials, ProviderOutcome, ProviderResult, SearchProvider } from "./types";
@@ -35,7 +36,7 @@ export async function searchAllProviders(
         return { ...base, results: [], error: null };
       }
       try {
-        const results = await provider.search(query, creds);
+        const results = (await provider.search(query, creds)).map((r) => ({ ...r, title: decodeEntities(r.title) }));
         const relevant = results.filter((r) => isRelevant(query, r.title));
         return { ...base, results: relevant, error: null };
       } catch (err) {

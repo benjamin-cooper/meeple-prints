@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Search, Plus, LayoutGrid, Rows3, RefreshCw, X, Download, Upload, CheckSquare } from "lucide-react";
@@ -22,11 +23,15 @@ import { PRODUCT_TYPES, PRODUCT_STATUSES, SITE_LABELS, HIDE_REASONS } from "@/li
 import { HIDE_REASON_ICONS } from "@/lib/hide-reason-icons";
 import type { CatalogItem, Game, GameSummary, Product } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { comparePrices } from "@/lib/price";
+import { normalizeForSearch, matchesQuery } from "@/lib/search-text";
+import { rankBySite } from "@/lib/popularity";
 
 const itemKey = (item: CatalogItem) => `${item.kind}-${item.id}`;
 
 type ViewMode = "marketplace" | "spreadsheet";
-type SortMode = "newest" | "game" | "popular" | "price-low" | "price-high";
+const SORT_MODES = ["newest", "game", "popular", "price-low", "price-high"] as const;
+type SortMode = (typeof SORT_MODES)[number];
 type GameWithScan = Game & { lastScannedAt: string | null };
 
 const PAGE_SIZE = 60;
@@ -49,11 +54,8 @@ interface FilterState {
 type FilterKey = keyof FilterState;
 
 /**
- * Rough cross-site popularity: Thingiverse/Cults3D report likes, Printables
- * reports a rating plus a review count, Etsy reports neither (sorts last).
- * The scales differ per site, so this orders within a site well and across
- * sites only approximately -- good enough to surface what others found
- * worth liking instead of an alphabetical wall.
+ * What each site tells us: likes (Thingiverse, Cults3D, Etsy) or a rating and
+ * review count (Printables). Only compared within a site -- see rankBySite.
  */
 function popularity(item: CatalogItem): number {
   const likes = item.kind === "saved" ? item.siteLikesCount : item.likesCount;
@@ -73,7 +75,7 @@ function searchHaystack(item: CatalogItem): string {
   if (hay === undefined) {
     const notes = item.kind === "saved" ? item.notes ?? "" : "";
     const tags: string[] = item.kind === "saved" && item.tags ? JSON.parse(item.tags) : [];
-    hay = [item.title, item.creator ?? "", notes, ...tags, ...itemGames(item).map((g) => g.name)].join(" ").toLowerCase();
+    hay = normalizeForSearch([item.title, item.creator ?? "", notes, ...tags, ...itemGames(item).map((g) => g.name)].join(" "));
     haystackCache.set(item, hay);
   }
   return hay;
@@ -96,31 +98,55 @@ function matchesFilters(item: CatalogItem, f: FilterState, exclude?: FilterKey):
   // On by default. Only search results are filtered: a saved print is your own
   // pick and shows with or without a picture.
   if (exclude !== "imagesOnly" && f.imagesOnly && item.kind === "discovered" && !item.thumbnailUrl) return false;
-  if (exclude !== "query" && f.query.trim()) {
-    if (!searchHaystack(item).includes(f.query.trim().toLowerCase())) return false;
-  }
+  if (exclude !== "query" && f.query.trim() && !matchesQuery(searchHaystack(item), f.query)) return false;
   return true;
 }
 
 export default function CatalogPage() {
+  return (
+    <Suspense>
+      <CatalogPageContent />
+    </Suspense>
+  );
+}
+
+// Filters live in the address bar, so a reload or the back button keeps them.
+function CatalogPageContent() {
+  const params = useSearchParams();
   const [items, setItems] = useState<CatalogItem[] | null>(null);
   const [hiddenCount, setHiddenCount] = useState(0);
   const [games, setGames] = useState<GameWithScan[]>([]);
-  const [view, setView] = useState<ViewMode>("marketplace");
+  const [view, setView] = useState<ViewMode>(params.get("view") === "spreadsheet" ? "spreadsheet" : "marketplace");
   const [scanning, setScanning] = useState(false);
   const [now, setNow] = useState<number | null>(null);
   const [newSinceVisit, setNewSinceVisit] = useState(0);
   const checkedNewSinceVisit = useRef(false);
 
-  const [query, setQuery] = useState("");
-  const [gameFilter, setGameFilter] = useState<string>("all");
-  const [typeFilter, setTypeFilter] = useState<string>("all");
-  const [domainFilter, setDomainFilter] = useState<string>("all");
-  const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [freeOnly, setFreeOnly] = useState(false);
-  const [savedOnly, setSavedOnly] = useState(false);
-  const [imagesOnly, setImagesOnly] = useState(true);
-  const [sort, setSort] = useState<SortMode>("game");
+  const [query, setQuery] = useState(params.get("q") ?? "");
+  const [gameFilter, setGameFilter] = useState<string>(params.get("game") ?? "all");
+  const [typeFilter, setTypeFilter] = useState<string>(params.get("type") ?? "all");
+  const [domainFilter, setDomainFilter] = useState<string>(params.get("source") ?? "all");
+  const [statusFilter, setStatusFilter] = useState<string>(params.get("status") ?? "all");
+  const [freeOnly, setFreeOnly] = useState(params.get("free") === "1");
+  const [savedOnly, setSavedOnly] = useState(params.get("saved") === "1");
+  const [imagesOnly, setImagesOnly] = useState(params.get("images") !== "all");
+  const [sort, setSort] = useState<SortMode>(SORT_MODES.find((m) => m === params.get("sort")) ?? "game");
+
+  useEffect(() => {
+    const next = new URLSearchParams();
+    if (query) next.set("q", query);
+    if (gameFilter !== "all") next.set("game", gameFilter);
+    if (typeFilter !== "all") next.set("type", typeFilter);
+    if (domainFilter !== "all") next.set("source", domainFilter);
+    if (statusFilter !== "all") next.set("status", statusFilter);
+    if (freeOnly) next.set("free", "1");
+    if (savedOnly) next.set("saved", "1");
+    if (!imagesOnly) next.set("images", "all");
+    if (sort !== "game") next.set("sort", sort);
+    if (view !== "marketplace") next.set("view", view);
+    const search = next.toString();
+    window.history.replaceState(null, "", search ? `?${search}` : window.location.pathname);
+  }, [query, gameFilter, typeFilter, domainFilter, statusFilter, freeOnly, savedOnly, imagesOnly, sort, view]);
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
@@ -265,21 +291,23 @@ export default function CatalogPage() {
   const primaryGameName = (item: CatalogItem) =>
     itemGames(item).map((g) => g.name).sort((a, b) => a.localeCompare(b))[0] ?? "";
 
+  const popularityRank = useMemo(() => rankBySite(items ?? [], popularity), [items]);
+
   const filtered = useMemo(() => {
     if (!items) return [];
 
     let list = items.filter((item) => matchesFilters(item, filterState));
 
+    const byPopularity = (a: CatalogItem, b: CatalogItem) => (popularityRank.get(b) ?? 0) - (popularityRank.get(a) ?? 0);
+
     list = [...list].sort((a, b) => {
       switch (sort) {
-        // Grouped by game first so everything for one game sits together;
-        // title is only a tiebreak within that group, never its own sort
-        // option -- surfacing "sort by bare title" invites a shuffled-
-        // looking grid where unrelated games interleave alphabetically.
-        case "game": return primaryGameName(a).localeCompare(primaryGameName(b)) || a.title.trim().localeCompare(b.title.trim());
-        case "popular": return popularity(b) - popularity(a) || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-        case "price-low": return (a.isFree ? 0 : a.price ?? Infinity) - (b.isFree ? 0 : b.price ?? Infinity);
-        case "price-high": return (b.isFree ? 0 : b.price ?? -Infinity) - (a.isFree ? 0 : a.price ?? -Infinity);
+        // Grouped by game so everything for one game sits together, its most
+        // popular prints first.
+        case "game": return primaryGameName(a).localeCompare(primaryGameName(b)) || byPopularity(a, b) || a.title.trim().localeCompare(b.title.trim());
+        case "popular": return byPopularity(a, b) || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        case "price-low": return comparePrices(a, b, "low");
+        case "price-high": return comparePrices(a, b, "high");
         default: return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
       }
     });
